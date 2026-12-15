@@ -303,7 +303,7 @@
   "gui.colossal_reactors.reactor_builder.tooltip.heat_sink_left": "Left click: next",
   "gui.colossal_reactors.reactor_builder.tooltip.heat_sink_right": "Right click: previous",
   "gui.colossal_reactors.reactor_builder.build": "Build",
-  "gui.colossal_reactors.builder.build.busy": "A %s builder is already constructing (%s%%, %sx%sx%s).",
+  "gui.colossal_reactors.builder.build.busy": "Another %s builder is already building (%s%%, size %s×%s×%s).\nOnly one builder may construct at a time. Waiting builders pause and free the lock.",
   "gui.colossal_reactors.builder.build.busy.type.reactor": "reactor",
   "gui.colossal_reactors.builder.build.busy.type.turbine": "turbine",
   "gui.colossal_reactors.reactor_builder.build.tooltip": "Start building the reactor from buffer inventory and tank. Stops if red zones appear.",

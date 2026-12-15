@@ -39,6 +39,14 @@ Il **Reactor Builder** posiziona **interno e guscio** del reattore dai materiali
 
 La **simulazione** stima stats e conteggi materiali (seed Website inclusi se validi); **non** avvia il reattore reale.
 
+## Lock di costruzione (globale sul server)
+
+Solo **un** builder reattore o turbina alla volta può piazzare blocchi (riduce l’impatto sulla TPS).
+
+- Se un altro builder sta già costruendo, **Build** è disabilitato. Il tooltip indica se è un builder **reattore** o **turbina**, la **%** di progresso e le **dimensioni** dell’impronta.
+- Un builder che non avanza (tipicamente in attesa di materiali nel buffer) **si mette in pausa** e libera il lock, così un altro può partire.
+- Un builder il cui chunk non è caricato **non** tiene il lock per sempre.
+
 <GameScene zoom="4" background="transparent">
   <ImportStructure src="/assets/assemblies/minimal_reactor_automation.snbt" />
   <IsometricCamera yaw="210" pitch="25" />
