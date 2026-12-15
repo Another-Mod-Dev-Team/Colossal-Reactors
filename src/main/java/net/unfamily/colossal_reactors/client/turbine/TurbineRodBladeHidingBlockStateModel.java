@@ -28,7 +28,7 @@ public final class TurbineRodBladeHidingBlockStateModel implements BlockStateMod
             BlockState state,
             RandomSource random,
             List<BlockStateModelPart> output) {
-        if (TurbineRotorAnimationManager.shouldHideStatic(pos)) {
+        if (!TurbineRotorMeshCache.isBaking() && TurbineRotorAnimationManager.shouldHideStatic(pos)) {
             return;
         }
         delegate.collectParts(level, pos, state, random, output);
@@ -67,7 +67,7 @@ public final class TurbineRodBladeHidingBlockStateModel implements BlockStateMod
             BlockPos pos,
             BlockState state,
             RandomSource random) {
-        if (TurbineRotorAnimationManager.shouldHideStatic(pos)) {
+        if (!TurbineRotorMeshCache.isBaking() && TurbineRotorAnimationManager.shouldHideStatic(pos)) {
             return null;
         }
         return delegate.createGeometryKey(level, pos, state, random);

@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Loads fuel definitions from datapack JSON: data/colossal_reactors/reactor_fuel/*.json.
@@ -50,7 +51,8 @@ public class FuelLoader {
     private static final String KEY_SUB_TYPE = "sub_type";
     private static final String KEY_OVERWRITABLE = "overwritable";
 
-    private static final Map<Identifier, FuelDefinition> DEFINITIONS = new HashMap<>();
+    /** Concurrent: datapack reload can mutate while BE save/tick iterates for builder UI. */
+    private static final Map<Identifier, FuelDefinition> DEFINITIONS = new ConcurrentHashMap<>();
 
     /**
      * Applies loaded datapack data. Internal defaults only if datapack map is empty (no empty→builtin when recipes present).
@@ -234,7 +236,9 @@ public class FuelLoader {
 
     /** Fuels with resolvable inputs and output (JEI + builder simulation). */
     public static List<FuelDefinition> getVisibleDefinitions() {
-        return DEFINITIONS.values().stream()
+        // Snapshot first — ConcurrentHashMap iterators are weakly consistent; ArrayList avoids CME on clear/reload.
+        List<FuelDefinition> snapshot = new ArrayList<>(DEFINITIONS.values());
+        return snapshot.stream()
                 .filter(def -> DatapackSelectorValidator.sanitizeFuel(def) != null)
                 .sorted(java.util.Comparator.comparing(d -> d.fuelId().toString()))
                 .toList();

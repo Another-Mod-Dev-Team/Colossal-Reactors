@@ -36,4 +36,9 @@ public final class TurbineRotorClientRegistration {
             }
         }
     }
+
+    @SubscribeEvent
+    public static void onBakingCompleted(ModelEvent.BakingCompleted event) {
+        TurbineRotorMeshCache.clearAll();
+    }
 }

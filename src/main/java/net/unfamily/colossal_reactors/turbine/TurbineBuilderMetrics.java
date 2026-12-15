@@ -22,7 +22,11 @@ public final class TurbineBuilderMetrics {
             List<Integer> layerBladeCounts
     ) {}
 
-    /** Blade/rod totals for one virtual build (matches {@link TurbineBuildLogic} placement). */
+    /**
+     * Blade/rod totals for one virtual build.
+     * {@code bladeItems} = unique physical cells (materials + sim blade count).
+     * {@code validBladeItems} = balanced unique for steam/RF (floor to multiple of 4 when required).
+     */
     public record RodBladeCounts(
             int rodBlocks,
             int bladeItems,
@@ -394,29 +398,31 @@ public final class TurbineBuilderMetrics {
             DryRunLayerResult layer = dryRunBuilderBlades(rw, rd, columns, targets, maxRing);
             int maxBladesThisLayer = 0;
             for (int i = 0; i < layer.outwardPerRod().length; i++) {
-                int outward = layer.outwardPerRod()[i];
-                maxBladesThisLayer = Math.max(maxBladesThisLayer, outward);
-                // Valid rings use outward-owned blades only (no shared double-count).
-                if (!requireBalanced || outward % 4 == 0) {
-                    validBladeItems += outward;
-                }
+                maxBladesThisLayer = Math.max(maxBladesThisLayer, layer.outwardPerRod()[i]);
             }
+            int unique = layer.uniqueBlades();
             rodBlocks += rodsOnLayer;
-            // Unique physical blade cells on this layer (matches world block count).
-            bladeItems += layer.uniqueBlades();
+            // Unique physical cells — Required for build + sim blade count (matches world blocks).
+            bladeItems += unique;
+            // Steam/RF: do NOT sum per-rod outward when unbalanced (that collapsed valid to ~hundreds).
+            // Ideal build uses unique blades, floored to complete rings when required.
+            if (requireBalanced) {
+                validBladeItems += (unique / 4) * 4;
+            } else {
+                validBladeItems += unique;
+            }
             layerMaxBladesPerRod.add(maxBladesThisLayer);
         }
 
         return new RodBladeCounts(rodBlocks, bladeItems, validBladeItems, layerMaxBladesPerRod);
     }
 
-    /** Per-layer dry-run: unique blade cells + outward-owned count per rod. */
+    /** Per-layer interleaved dry-run: unique blade cells + outward-owned count per rod. */
     private record DryRunLayerResult(int uniqueBlades, int[] outwardPerRod) {}
 
     /**
-     * Geometric dry-run aligned with {@link TurbineBuildLogic} blade placement:
-     * shared occupancy grid, interleave one placement per rod per pass (builder tick order across columns),
-     * stop per rod when outward-owned cells reach {@code target*4} or no free slot remains.
+     * Interleaved dry-run (one placement per rod per pass) matching shared occupancy of the real builder:
+     * stop per rod at {@code target*4} outward-owned cells or when no free slot remains.
      * Grid: {@code -1} empty, {@code -2} rod, else owning rod cell index.
      */
     private static DryRunLayerResult dryRunBuilderBlades(
@@ -455,6 +461,11 @@ public final class TurbineBuilderMetrics {
             progress = false;
             for (int i = 0; i < n; i++) {
                 if (want[i] <= 0 || outward[i] >= want[i]) {
+                    continue;
+                }
+                // Match placeNextBlade: if logical ownership (incl. shared opposite blades) already
+                // saturates the target, do not claim extra unique cells.
+                if (dryRunTotal(grid, iw, id, rodCell[i], maxRing, dirs) >= want[i]) {
                     continue;
                 }
                 int cell = dryRunClick(grid, iw, id, rodCell[i], maxRing, dirs);

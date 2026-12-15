@@ -35,8 +35,22 @@ public final class TurbineRotorClientRegistry {
     private static final Long2FloatOpenHashMap CLIENT_ROTATION_FACTOR = new Long2FloatOpenHashMap();
     private static final LongOpenHashSet HIDDEN_STATIC = new LongOpenHashSet();
     private static final LongOpenHashSet PREVIOUS_HIDDEN = new LongOpenHashSet();
+    /** Display-only crawl when spinning at low load (does not affect RF/steam). */
+    private static final float MIN_VISUAL_DEG_PER_TICK = 4f;
+    /** Display-only top speed; kept below sim max to avoid wagon-wheel freeze. */
+    private static final float MAX_VISUAL_DEG_PER_TICK = 18f;
 
     private TurbineRotorClientRegistry() {}
+
+    /**
+     * Maps synced load factor to visible °/tick: low flow = crawl, max flow = fast but readable.
+     * Independent of {@link ClientConfig#TURBINE_ROTOR_MAX_DEG_PER_TICK} (sim feel only).
+     */
+    private static float visualSpeedDegrees(BlockPos controllerPos, float loadFactor) {
+        float factor = CLIENT_ROTATION_FACTOR.getOrDefault(controllerPos.asLong(), loadFactor);
+        float t = Math.max(0f, Math.min(1f, factor));
+        return MIN_VISUAL_DEG_PER_TICK + (MAX_VISUAL_DEG_PER_TICK - MIN_VISUAL_DEG_PER_TICK) * t;
+    }
 
     public enum VisibilityState {
         INACTIVE,
@@ -84,8 +98,7 @@ public final class TurbineRotorClientRegistry {
             if (!shouldAnimate()) {
                 return angleDegrees;
             }
-            float factor = CLIENT_ROTATION_FACTOR.getOrDefault(controllerPos.asLong(), loadFactor);
-            float speed = factor * ClientConfig.TURBINE_ROTOR_MAX_DEG_PER_TICK.get().floatValue();
+            float speed = visualSpeedDegrees(controllerPos, loadFactor);
             return angleDegrees + speed * partialTick;
         }
 
@@ -94,32 +107,11 @@ public final class TurbineRotorClientRegistry {
                 lastRenderPartial = -1f;
                 return;
             }
-            float factor = CLIENT_ROTATION_FACTOR.getOrDefault(controllerPos.asLong(), loadFactor);
-            float speed = factor * ClientConfig.TURBINE_ROTOR_MAX_DEG_PER_TICK.get().floatValue();
+            float speed = visualSpeedDegrees(controllerPos, loadFactor);
             if (speed > 0f) {
                 angleDegrees = (angleDegrees + speed) % 360f;
             }
             lastRenderPartial = -1f;
-        }
-
-        void advanceRenderPartialTick(BlockPos controllerPos, float partialTick) {
-            if (!shouldAnimate()) {
-                lastRenderPartial = partialTick;
-                wasSpinning = false;
-                return;
-            }
-            wasSpinning = true;
-            float factor = CLIENT_ROTATION_FACTOR.getOrDefault(controllerPos.asLong(), loadFactor);
-            float speed = factor * ClientConfig.TURBINE_ROTOR_MAX_DEG_PER_TICK.get().floatValue();
-            if (lastRenderPartial < 0f || partialTick < lastRenderPartial) {
-                lastRenderPartial = partialTick;
-                return;
-            }
-            float delta = partialTick - lastRenderPartial;
-            if (delta > 0f && speed > 0f) {
-                angleDegrees = (angleDegrees + speed * delta) % 360f;
-            }
-            lastRenderPartial = partialTick;
         }
 
         Direction rodFacing(int index) {
@@ -210,21 +202,26 @@ public final class TurbineRotorClientRegistry {
         ClientEntry entry = ENTRIES.computeIfAbsent(pos, p -> new ClientEntry());
         updateVisualState(controller, level);
         clearEntryHiddenPositions(entry);
+        long previousFingerprint = entry.geometry != null ? entry.geometry.geometryFingerprint() : Long.MIN_VALUE;
+        int previousRevision = entry.appliedStructureRevision;
         entry.geometry = null;
         entry.appliedStructureRevision = -1;
 
         if (!fromStructurePacket && !controller.getCachedResult().valid()) {
             if (!ensureValidationResult(controller, level, ctrlState, forceValidation)) {
+                TurbineRotorMeshCache.invalidate(pos);
                 updateEntryHiddenPositions(entry);
                 return;
             }
         } else if (fromStructurePacket && !controller.getCachedResult().valid()) {
             if (!ensureValidationResult(controller, level, ctrlState, true)) {
+                TurbineRotorMeshCache.invalidate(pos);
                 updateEntryHiddenPositions(entry);
                 return;
             }
         } else if (!fromStructurePacket && forceValidation) {
             if (!ensureValidationResult(controller, level, ctrlState, true)) {
+                TurbineRotorMeshCache.invalidate(pos);
                 updateEntryHiddenPositions(entry);
                 return;
             }
@@ -239,6 +236,10 @@ public final class TurbineRotorClientRegistry {
         entry.geometry = geometry;
         entry.appliedStructureRevision = revision;
         entry.globallyRegistered = false;
+        // Mesh cache keys on fingerprint+revision; invalidate only when layout actually changed.
+        if (geometry.geometryFingerprint() != previousFingerprint || revision != previousRevision) {
+            TurbineRotorMeshCache.invalidate(pos);
+        }
         updateVisibility(entry);
         // Hide-set diff already dirties individual cells — avoid full-AABB setBlocksDirty.
         updateEntryHiddenPositions(entry);
@@ -312,17 +313,16 @@ public final class TurbineRotorClientRegistry {
             return;
         }
         VisibilityState prevVisibility = entry.visibility;
+        boolean wasHiding = shouldHideStaticBlocks(entry);
         updateVisibility(entry);
-        if (prevVisibility != entry.visibility) {
+        if (prevVisibility != entry.visibility || wasHiding != shouldHideStaticBlocks(entry)) {
             updateEntryHiddenPositions(entry);
         }
         if (entry.visibility != VisibilityState.ACTIVE) {
             return;
         }
         touchRuntime(controller);
-        if (entry.shouldAnimate()) {
-            entry.advanceRenderPartialTick(controller.getBlockPos(), partialTick);
-        }
+        // Angle advances only in clientTick; getAngleDegrees interpolates with partialTick.
     }
 
     public static void clientTick() {
@@ -330,6 +330,7 @@ public final class TurbineRotorClientRegistry {
             if (!ENTRIES.isEmpty() || !HIDDEN_STATIC.isEmpty()) {
                 ENTRIES.clear();
                 CLIENT_ROTATION_FACTOR.clear();
+                TurbineRotorMeshCache.clearAll();
                 applyHiddenSet(new LongOpenHashSet());
             }
             return;
@@ -359,7 +360,13 @@ public final class TurbineRotorClientRegistry {
                 it.remove();
                 continue;
             }
+            VisibilityState prevVisibility = entry.visibility;
+            boolean wasHiding = shouldHideStaticBlocks(entry);
             updateVisibility(entry);
+            if (prevVisibility != entry.visibility || wasHiding != shouldHideStaticBlocks(entry)) {
+                // Entering/leaving render distance must refresh hide even if shouldAnimate was already true.
+                updateEntryHiddenPositions(entry);
+            }
             if (entry.visibility == VisibilityState.DORMANT) {
                 continue;
             }
@@ -380,7 +387,7 @@ public final class TurbineRotorClientRegistry {
             }
             boolean wasSpinning = entry.wasSpinning;
             entry.wasSpinning = entry.shouldAnimate();
-            if (wasSpinning != entry.wasSpinning) {
+            if (wasSpinning != entry.wasSpinning || wasHiding != shouldHideStaticBlocks(entry)) {
                 updateEntryHiddenPositions(entry);
             }
         }
@@ -486,35 +493,6 @@ public final class TurbineRotorClientRegistry {
         }
     }
 
-    /**
-     * LOD from camera to assembly bounds: full blades nearby, rods-only mid-range, impostor far
-     * (still spinning). Oversized blade counts force rods-only even when close.
-     */
-    public static TurbineRotorRenderHelper.LodLevel resolveLod(
-            AABB bounds, net.minecraft.world.phys.Vec3 camera, int bakedBladeCount) {
-        double cx = (bounds.minX + bounds.maxX) * 0.5;
-        double cy = (bounds.minY + bounds.maxY) * 0.5;
-        double cz = (bounds.minZ + bounds.maxZ) * 0.5;
-        double distSq = camera.distanceToSqr(cx, cy, cz);
-        double full = ClientConfig.TURBINE_ROTOR_LOD_FULL_DISTANCE.get();
-        double impostor = ClientConfig.TURBINE_ROTOR_LOD_IMPOSTOR_DISTANCE.get();
-        if (distSq > impostor * impostor) {
-            return TurbineRotorRenderHelper.LodLevel.IMPOSTOR;
-        }
-        if (distSq > full * full) {
-            return TurbineRotorRenderHelper.LodLevel.RODS_ONLY;
-        }
-        if (bakedBladeCount > ClientConfig.TURBINE_ROTOR_MAX_FULL_BLADES.get()) {
-            return TurbineRotorRenderHelper.LodLevel.RODS_ONLY;
-        }
-        return TurbineRotorRenderHelper.LodLevel.FULL;
-    }
-
-    /** @deprecated use {@link #resolveLod(AABB, net.minecraft.world.phys.Vec3, int)} */
-    public static TurbineRotorRenderHelper.LodLevel resolveLod(AABB bounds, net.minecraft.world.phys.Vec3 camera) {
-        return resolveLod(bounds, camera, 0);
-    }
-
     public static boolean hasRenderableGeometry(TurbineControllerBlockEntity controller) {
         ClientEntry entry = ENTRIES.get(controller.getBlockPos());
         return entry != null && entry.hasRenderableGeometry();
@@ -565,6 +543,7 @@ public final class TurbineRotorClientRegistry {
         if (entry != null) {
             clearEntryHiddenPositions(entry);
         }
+        TurbineRotorMeshCache.invalidate(pos);
         CLIENT_ROTATION_FACTOR.remove(pos.asLong());
         LAST_VISUAL.remove(pos);
     }
@@ -591,10 +570,26 @@ public final class TurbineRotorClientRegistry {
         }
         TurbineControllerBlockEntity source = TurbineRotorSimulationSource.forRendering(controller);
         boolean wasAnimating = entry.shouldAnimate();
+        boolean wasHiding = shouldHideStaticBlocks(entry);
+        VisibilityState prevVisibility = entry.visibility;
         syncRuntime(entry, controller, source);
         updateVisibility(entry);
-        entry.wasSpinning = entry.shouldAnimate();
-        if (wasAnimating != entry.shouldAnimate()) {
+        boolean nowAnimating = entry.shouldAnimate();
+        entry.wasSpinning = nowAnimating;
+        if (wasAnimating != nowAnimating
+                || wasHiding != shouldHideStaticBlocks(entry)
+                || prevVisibility != entry.visibility) {
+            updateEntryHiddenPositions(entry);
+        }
+    }
+
+    /**
+     * Ensures static rod/blade hide matches spinning BER. Call from extract when BER runs
+     * so walk-into-range / missed transitions cannot leave world meshes visible.
+     */
+    public static void ensureHiddenWhileAnimating(TurbineControllerBlockEntity controller) {
+        ClientEntry entry = ENTRIES.get(controller.getBlockPos());
+        if (entry != null) {
             updateEntryHiddenPositions(entry);
         }
     }
@@ -662,6 +657,7 @@ public final class TurbineRotorClientRegistry {
         LongOpenHashSet old = new LongOpenHashSet(entry.activeHiddenPositions);
         entry.activeHiddenPositions.clear();
         if (shouldHideStaticBlocks(entry) && entry.geometry != null) {
+            // While spinning, hide all static rods+blades; BER mesh redraws the full set.
             entry.activeHiddenPositions.addAll(entry.geometry.bladeHidePositions());
         }
         if (!hiddenSetsEqual(old, entry.activeHiddenPositions)) {

@@ -1,43 +1,28 @@
 package net.unfamily.colossal_reactors.client.turbine;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.BlockModelResolver;
-import net.minecraft.client.renderer.block.BlockModelRenderState;
-import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import net.unfamily.colossal_reactors.ClientConfig;
 import net.unfamily.colossal_reactors.blockentity.TurbineControllerBlockEntity;
-
-import java.util.IdentityHashMap;
-import java.util.Map;
+import org.joml.Quaternionf;
 
 /**
- * Renders spinning turbine rods and blades from baked geometry (MC 26 render pipeline).
- * Submit path does not walk the world for blade collection.
+ * Renders spinning turbine rods from baked per-rod meshes (MC 26 render pipeline).
+ * One {@code submitCustomGeometry} per rod RenderType — not O(blades) BlockModel submits.
  */
 public class TurbineControllerBlockEntityRenderer
         implements BlockEntityRenderer<TurbineControllerBlockEntity, TurbineControllerBlockEntityRenderer.RotorRenderState> {
 
-    private static final BlockDisplayContext BLOCK_DISPLAY_CONTEXT = BlockDisplayContext.create();
-
-    private final BlockModelResolver blockModelResolver;
-    /** Reused resolved models per BlockState within/across frames (light applied at submit). */
-    private final Map<BlockState, BlockModelRenderState> modelCache = new IdentityHashMap<>();
-
-    public TurbineControllerBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-        this.blockModelResolver = context.blockModelResolver();
-    }
+    public TurbineControllerBlockEntityRenderer(BlockEntityRendererProvider.Context context) {}
 
     public static final class RotorRenderState extends BlockEntityRenderState {
         boolean renderAssembly;
@@ -45,7 +30,8 @@ public class TurbineControllerBlockEntityRenderer
         BlockPos controllerPos = BlockPos.ZERO;
         @org.jetbrains.annotations.Nullable
         TurbineRotorGeometry geometry;
-        TurbineRotorRenderHelper.LodLevel lod = TurbineRotorRenderHelper.LodLevel.FULL;
+        @org.jetbrains.annotations.Nullable
+        TurbineRotorRodMesh[] rodMeshes;
     }
 
     @Override
@@ -63,6 +49,7 @@ public class TurbineControllerBlockEntityRenderer
         BlockEntityRenderState.extractBase(be, state, breakProgress);
         state.controllerPos = be.getBlockPos();
         state.geometry = null;
+        state.rodMeshes = null;
         state.renderAssembly = false;
 
         TurbineRotorClientRegistry.ClientEntry entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
@@ -82,8 +69,9 @@ public class TurbineControllerBlockEntityRenderer
         state.renderAssembly = true;
         state.geometry = entry.geometry;
         state.angleDegrees = entry.getAngleDegrees(partialTicks, be.getBlockPos());
-        state.lod = TurbineRotorClientRegistry.resolveLod(
-                entry.geometry.bounds(), cameraPosition, entry.geometry.totalBladeCount());
+        state.rodMeshes = TurbineRotorMeshCache.getOrBuild(be.getBlockPos(), entry.geometry);
+        // Hide must be on whenever BER draws; walk-into-range can miss wasSpinning transitions.
+        TurbineRotorClientRegistry.ensureHiddenWhileAnimating(be);
     }
 
     @Override
@@ -92,57 +80,72 @@ public class TurbineControllerBlockEntityRenderer
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,
             CameraRenderState camera) {
-        if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get() || !state.renderAssembly || state.geometry == null) {
+        if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get()
+                || !state.renderAssembly
+                || state.geometry == null
+                || state.rodMeshes == null) {
             return;
         }
 
         float angleRad = (float) Math.toRadians(state.angleDegrees);
         BlockPos ctrl = state.controllerPos;
         TurbineRotorGeometry.BakedRod[] rods = state.geometry.bakedRods();
-        TurbineRotorRenderHelper.LodLevel lod = state.lod;
+        TurbineRotorRodMesh[] meshes = state.rodMeshes;
+        int light = state.lightCoords;
 
-        for (int i = 0; i < rods.length; i++) {
-            if (!TurbineRotorRenderHelper.shouldRenderRodAtLod(lod, i)) {
+        for (int i = 0; i < rods.length && i < meshes.length; i++) {
+            TurbineRotorGeometry.BakedRod rod = rods[i];
+            TurbineRotorRodMesh mesh = meshes[i];
+            if (mesh == null || mesh.isEmpty()) {
                 continue;
             }
-            TurbineRotorGeometry.BakedRod rod = rods[i];
-            TurbineRotorRenderHelper.LodLevel rodLod =
-                    lod == TurbineRotorRenderHelper.LodLevel.IMPOSTOR
-                            ? TurbineRotorRenderHelper.LodLevel.RODS_ONLY
-                            : lod;
-            TurbineRotorRenderHelper.renderBakedRodAssembly(
-                    ctrl,
-                    rod,
-                    angleRad,
-                    rodLod,
-                    poseStack,
-                    (blockState, stack, lightAt) -> submitBlockModel(
-                            blockState, stack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY));
-        }
-    }
+            BlockPos rodPos = rod.rodPos();
+            double wx = rodPos.getX() + 0.5;
+            double wy = rodPos.getY() + 0.5;
+            double wz = rodPos.getZ() + 0.5;
+            AABB worldBounds = mesh.localBounds().move(wx, wy, wz);
+            if (!camera.cullFrustum.isVisible(worldBounds)) {
+                continue;
+            }
 
-    private void submitBlockModel(
-            BlockState state,
-            PoseStack poseStack,
-            SubmitNodeCollector submitNodeCollector,
-            int light,
-            int overlay) {
-        BlockModelRenderState cached = modelCache.get(state);
-        if (cached == null) {
-            cached = new BlockModelRenderState();
-            blockModelResolver.update(cached, state, BLOCK_DISPLAY_CONTEXT);
-            modelCache.put(state, cached);
+            Direction axis = rod.axis();
+            poseStack.pushPose();
+            poseStack.translate(
+                    rodPos.getX() - ctrl.getX() + 0.5,
+                    rodPos.getY() - ctrl.getY() + 0.5,
+                    rodPos.getZ() - ctrl.getZ() + 0.5);
+            poseStack.mulPose(new Quaternionf().rotateAxis(
+                    angleRad, axis.getStepX(), axis.getStepY(), axis.getStepZ()));
+            mesh.submit(poseStack, submitNodeCollector, light);
+            poseStack.popPose();
         }
-        if (cached.isEmpty()) {
-            return;
-        }
-        cached.submit(poseStack, submitNodeCollector, light, overlay, 0);
     }
 
     @Override
     public AABB getRenderBoundingBox(TurbineControllerBlockEntity be) {
         AABB bounds = TurbineRotorClientRegistry.getRenderBounds(be);
         return bounds != null ? bounds : BlockEntityRenderer.super.getRenderBoundingBox(be);
+    }
+
+    /**
+     * Distance gate against the assembly volume, not only the controller block center,
+     * so looking at rods/blades still extracts the BER when the controller is offset.
+     */
+    @Override
+    public boolean shouldRender(TurbineControllerBlockEntity be, Vec3 cameraPosition) {
+        if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get()) {
+            return false;
+        }
+        AABB bounds = TurbineRotorClientRegistry.getRenderBounds(be);
+        if (bounds == null) {
+            return BlockEntityRenderer.super.shouldRender(be, cameraPosition);
+        }
+        double dist = getViewDistance();
+        double distSq = dist * dist;
+        double cx = Math.max(bounds.minX, Math.min(cameraPosition.x, bounds.maxX));
+        double cy = Math.max(bounds.minY, Math.min(cameraPosition.y, bounds.maxY));
+        double cz = Math.max(bounds.minZ, Math.min(cameraPosition.z, bounds.maxZ));
+        return cameraPosition.distanceToSqr(cx, cy, cz) <= distSq;
     }
 
     @Override

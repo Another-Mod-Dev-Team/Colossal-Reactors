@@ -14,17 +14,9 @@ import java.util.List;
 /**
  * Shared rotor assembly transforms. BER pose stack starts at the controller block origin (min corner).
  *
- * <p><b>DO NOT change blade placement in this class.</b> Prefer {@link #renderBakedRodAssembly} for
- * per-frame submit (no world walk). Live {@link #renderRodAssembly} remains for debug / fallback.
+ * <p>Production BER uses {@link TurbineRotorRodMesh}; these helpers remain for debug / fallback.
  */
 public final class TurbineRotorRenderHelper {
-
-    /** LOD: full blades, rods-only (no blades), impostor (subsampled rods, no blades). */
-    public enum LodLevel {
-        FULL,
-        RODS_ONLY,
-        IMPOSTOR
-    }
 
     @FunctionalInterface
     public interface BlockRenderCallback {
@@ -34,13 +26,12 @@ public final class TurbineRotorRenderHelper {
     private TurbineRotorRenderHelper() {}
 
     /**
-     * Zero world-walk submit path: uses baked rod/blade states from {@link TurbineRotorGeometry}.
+     * Zero world-walk submit path: all blades on the rod (no thinning).
      */
     public static void renderBakedRodAssembly(
             BlockPos controllerPos,
             TurbineRotorGeometry.BakedRod rod,
             float angleRad,
-            LodLevel lod,
             PoseStack poseStack,
             BlockRenderCallback blockRenderer) {
         BlockState rodState = rod.rodState();
@@ -58,24 +49,22 @@ public final class TurbineRotorRenderHelper {
         poseStack.mulPose(new Quaternionf().rotateAxis(
                 angleRad, rodAxis.getStepX(), rodAxis.getStepY(), rodAxis.getStepZ()));
 
-        if (lod == LodLevel.FULL) {
-            BlockPos[] blades = rod.bladePositions();
-            BlockState[] states = rod.bladeStates();
-            for (int i = 0; i < blades.length; i++) {
-                BlockState bladeState = states[i];
-                if (!bladeState.is(ModBlocks.TURBINE_BLADE.get())) {
-                    continue;
-                }
-                BlockPos bladePos = blades[i];
-                poseStack.pushPose();
-                poseStack.translate(
-                        bladePos.getX() - rodPos.getX(),
-                        bladePos.getY() - rodPos.getY(),
-                        bladePos.getZ() - rodPos.getZ());
-                poseStack.translate(-0.5, -0.5, -0.5);
-                blockRenderer.render(bladeState, poseStack, bladePos);
-                poseStack.popPose();
+        BlockPos[] blades = rod.bladePositions();
+        BlockState[] states = rod.bladeStates();
+        for (int i = 0; i < blades.length; i++) {
+            BlockState bladeState = states[i];
+            if (!bladeState.is(ModBlocks.TURBINE_BLADE.get())) {
+                continue;
             }
+            BlockPos bladePos = blades[i];
+            poseStack.pushPose();
+            poseStack.translate(
+                    bladePos.getX() - rodPos.getX(),
+                    bladePos.getY() - rodPos.getY(),
+                    bladePos.getZ() - rodPos.getZ());
+            poseStack.translate(-0.5, -0.5, -0.5);
+            blockRenderer.render(bladeState, poseStack, bladePos);
+            poseStack.popPose();
         }
 
         poseStack.translate(-0.5, -0.5, -0.5);
@@ -84,15 +73,7 @@ public final class TurbineRotorRenderHelper {
         poseStack.popPose();
     }
 
-    /** True when this rod index should be drawn for the given LOD (impostor keeps every 4th rod). */
-    public static boolean shouldRenderRodAtLod(LodLevel lod, int rodIndex) {
-        if (lod != LodLevel.IMPOSTOR) {
-            return true;
-        }
-        return (rodIndex & 3) == 0;
-    }
-
-    /** Live world walk — prefer {@link #renderBakedRodAssembly} in BER submit. */
+    /** Live world walk — prefer baked mesh / {@link #renderBakedRodAssembly} in BER. */
     public static void renderRodAssembly(
             Level level,
             BlockPos controllerPos,

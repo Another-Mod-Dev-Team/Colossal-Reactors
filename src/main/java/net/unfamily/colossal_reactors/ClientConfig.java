@@ -76,18 +76,6 @@ public final class ClientConfig {
             .comment("When true, rotor BER may run outside the camera frustum (heavier). Default: false")
             .define("rotor_render_offscreen", false);
 
-    public static final ModConfigSpec.IntValue TURBINE_ROTOR_LOD_FULL_DISTANCE = BUILDER
-            .comment("Within this distance (blocks to assembly bounds) draw all baked blades. Beyond: rods-only until impostor distance. Default: 32")
-            .defineInRange("rotor_lod_full_distance", 32, 8, 128);
-
-    public static final ModConfigSpec.IntValue TURBINE_ROTOR_LOD_IMPOSTOR_DISTANCE = BUILDER
-            .comment("Beyond this distance (blocks) draw impostor LOD (every 4th rod, no blades). Default: 56")
-            .defineInRange("rotor_lod_impostor_distance", 56, 16, 128);
-
-    public static final ModConfigSpec.IntValue TURBINE_ROTOR_MAX_FULL_BLADES = BUILDER
-            .comment("If baked blade count exceeds this while spinning, force rods-only LOD even nearby. Default: 2048")
-            .defineInRange("rotor_max_full_blades", 2048, 256, 65536);
-
     static {
         BUILDER.pop();
     }
