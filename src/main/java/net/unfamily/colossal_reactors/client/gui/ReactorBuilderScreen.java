@@ -45,6 +45,7 @@ import net.unfamily.colossal_reactors.network.ReactorBuilderSizePayload;
 import net.unfamily.colossal_reactors.network.ReactorBuilderWebsiteDesignPayload;
 import net.unfamily.colossal_reactors.builder.web.BuilderWebsiteDesigns;
 import net.unfamily.colossal_reactors.network.FluidTankDumpPayload;
+import net.unfamily.colossal_reactors.client.BuilderBuildLockClient;
 import net.unfamily.colossal_reactors.client.BuilderPreviewTracker;
 import net.unfamily.colossal_reactors.network.BuilderPreviewTogglePayload;
 import net.unfamily.colossal_reactors.network.ReactorPreviewPayload;
@@ -751,6 +752,9 @@ public class ReactorBuilderScreen extends AbstractContainerScreen<ReactorBuilder
                 websiteStatusMessage = Component.translatable("gui.colossal_reactors.builder.set_website_design");
                 return;
             }
+            if (!menu.isBuilding() && BuilderBuildLockClient.blocks(pos)) {
+                return;
+            }
             ClientPacketDistributor.sendToServer(new ReactorBuilderBuildPayload(pos));  // Build/Stop
         }
     }
@@ -827,10 +831,19 @@ public class ReactorBuilderScreen extends AbstractContainerScreen<ReactorBuilder
         // Button 4: Simulation
         rightBlockButtons[4].setMessage(getRightButtonLabel(4));
         rightBlockButtons[4].setTooltip(Tooltip.create(Component.translatable("gui.colossal_reactors.reactor_builder.simulation.tooltip")));
-        // Button 5: Build/Stop
+        // Button 5: Build/Stop (global lock disables Build when another builder is constructing)
         rightBlockButtons[5].setMessage(getRightButtonLabel(5));
-        rightBlockButtons[5].setTooltip(Tooltip.create(Component.translatable(
-                menu.isBuilding() ? "gui.colossal_reactors.reactor_builder.stop.tooltip" : "gui.colossal_reactors.reactor_builder.build.tooltip")));
+        boolean selfBuilding = menu.isBuilding();
+        boolean lockedByOther = !selfBuilding && BuilderBuildLockClient.blocks(menu.getBlockPos());
+        rightBlockButtons[5].active = !lockedByOther;
+        if (lockedByOther) {
+            rightBlockButtons[5].setTooltip(Tooltip.create(BuilderBuildLockClient.busyTooltip()));
+        } else {
+            rightBlockButtons[5].setTooltip(Tooltip.create(Component.translatable(
+                    selfBuilding
+                            ? "gui.colossal_reactors.reactor_builder.stop.tooltip"
+                            : "gui.colossal_reactors.reactor_builder.build.tooltip")));
+        }
     }
 
     private int modifierStepAmount() {

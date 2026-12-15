@@ -72,6 +72,7 @@ public final class ColossalReactorsClientEvents {
     public static void onClientPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof LocalPlayer) {
             BuilderPreviewTracker.clearAll();
+            BuilderBuildLockClient.clear();
             reappliedReactorDataForLevel = false;
         }
     }

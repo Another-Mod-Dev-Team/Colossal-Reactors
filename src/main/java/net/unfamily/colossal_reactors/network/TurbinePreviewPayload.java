@@ -13,9 +13,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.unfamily.colossal_reactors.ColossalReactors;
 import net.unfamily.colossal_reactors.block.TurbineBuilderBlock;
 import net.unfamily.colossal_reactors.blockentity.TurbineBuilderBlockEntity;
-import net.unfamily.colossal_reactors.preview.BuilderPreviewMarkerLogic;
-
-/** C2S: turbine footprint preview markers (aligned with {@link ReactorPreviewPayload}). */
+/** C2S: turbine footprint preview (aligned with {@link ReactorPreviewPayload}). */
 public record TurbinePreviewPayload(BlockPos pos) implements CustomPacketPayload {
 
     public static final Type<TurbinePreviewPayload> TYPE = new Type<>(
@@ -50,9 +48,5 @@ public record TurbinePreviewPayload(BlockPos pos) implements CustomPacketPayload
         }
         int footprintGeneration = BuilderPreviewServerTracker.nextFootprintGeneration(builderPos);
         BuilderPreviewNetworking.clearClientPreview(player, builderPos, footprintGeneration);
-        int durationTicks = net.unfamily.colossal_reactors.client.BuilderPreviewTracker.BUILDER_PREVIEW_DURATION_TICKS;
-        BuilderPreviewMarkerLogic.forEachTurbineMarker(level, builder, builderPos,
-                (worldPos, color) -> ModPayloads.sendPreviewMarker(
-                        player, builderPos, worldPos, color, durationTicks, footprintGeneration));
     }
 }

@@ -25,13 +25,14 @@ import net.unfamily.colossal_reactors.turbine.TurbineValidation;
 import java.util.List;
 
 /**
- * Shared reactor/turbine footprint marker rules for server preview packets and client reconcile.
- * Always emits baseline colors together with occupied when both apply so layer cache can restore
- * after a wrong block is removed. Outer shell edges use InsetAreaBorderRenderer on the client —
- * this logic no longer emits {@link #COLOR_FRAME_EDGE} per cell.
+ * Shared reactor/turbine footprint marker rules for client reconcile.
+ * Occupied overlays are per-cell; rods/blades/controllers/closure use {@link BoxSink}
+ * structure boxes (not per-cell cubes). Outer shell uses InsetAreaBorderRenderer —
+ * this logic no longer emits {@link #COLOR_FRAME_EDGE}.
  * <p>
- * Structure baselines (rods, blades, controllers) can also be emitted as long inclusive boxes
- * via {@link BoxSink} for client rendering without per-cell cubes.
+ * Full per-cell baseline emission ({@link #forEachReactorMarker} /
+ * {@link #forEachTurbineMarker}) is retained for diagnostics only — website designs make
+ * that path extremely expensive (blade rings × columns × rod extent).
  */
 public final class BuilderPreviewMarkerLogic {
 
@@ -57,8 +58,12 @@ public final class BuilderPreviewMarkerLogic {
 
     private BuilderPreviewMarkerLogic() {}
 
-    public static void forEachReactorMarker(Level level, ReactorBuilderBlockEntity builder, BlockPos builderPos,
-                                            MarkerSink sink) {
+    /**
+     * Occupied blockers only — used by client layer cache. Skips rod/blade baselines
+     * (those come from structure boxes).
+     */
+    public static void forEachReactorOccupiedMarker(Level level, ReactorBuilderBlockEntity builder,
+                                                    BlockPos builderPos, MarkerSink sink) {
         BlockState state = level.getBlockState(builderPos);
         if (!(state.getBlock() instanceof ReactorBuilderBlock)) {
             return;
@@ -82,31 +87,22 @@ public final class BuilderPreviewMarkerLogic {
         int h = maxY - minY + 1;
         int d = maxZ - minZ + 1;
         int rw = RodPatternLogic.rodSpaceWidth(w, patternMode);
-        int rh = RodPatternLogic.rodSpaceHeight(h, patternMode);
         int rd = RodPatternLogic.rodSpaceDepth(d, patternMode);
         int insetXZ = RodPatternLogic.rodSpaceInsetXZ(patternMode);
         boolean expansionRodAtCenter = (pattern == RodPatternLogic.PATTERN_EXPANSION)
                 ? RodPatternLogic.getExpansionRodAtCenterForPreview(rw, rd)
                 : false;
 
-        for (int lx = insetXZ; lx < w - insetXZ; lx++) {
-            for (int ly = 1; ly < h - 1; ly++) {
-                for (int lz = insetXZ; lz < d - insetXZ; lz++) {
-                    int rx = lx - insetXZ;
-                    int rz = lz - insetXZ;
-                    if (isReactorRodColumn(builder, rx, rz, rw, rd, pattern, expansionRodAtCenter)) {
-                        sink.accept(new BlockPos(minX + lx, minY + ly, minZ + lz), COLOR_ROD);
-                    }
-                }
-            }
-        }
-
         int rodControllerY = minY + h - 1;
         for (int rx = 0; rx < rw; rx++) {
             for (int rz = 0; rz < rd; rz++) {
-                if (isReactorRodColumn(builder, rx, rz, rw, rd, pattern, expansionRodAtCenter)) {
-                    BlockPos ctrlPos = new BlockPos(minX + insetXZ + rx, rodControllerY, minZ + insetXZ + rz);
-                    emitReactorRodController(level, sink, ctrlPos);
+                if (!isReactorRodColumn(builder, rx, rz, rw, rd, pattern, expansionRodAtCenter)) {
+                    continue;
+                }
+                BlockPos ctrlPos = new BlockPos(minX + insetXZ + rx, rodControllerY, minZ + insetXZ + rz);
+                BlockState ctrlState = level.getBlockState(ctrlPos);
+                if (hasSolidBlock(ctrlState) && !ctrlState.is(ModBlocks.ROD_CONTROLLER.get())) {
+                    sink.accept(ctrlPos, COLOR_OCCUPIED);
                 }
             }
         }
@@ -136,7 +132,6 @@ public final class BuilderPreviewMarkerLogic {
                         if (isRodPos) {
                             if (hasBlock && !blockState.is(ModBlocks.REACTOR_ROD.get())) {
                                 sink.accept(pos, COLOR_OCCUPIED);
-                                sink.accept(pos, COLOR_ROD);
                             }
                         } else if (hasBlock && !HeatSinkLoader.isHeatSinkBlock(blockState, registryAccess)) {
                             sink.accept(pos, COLOR_OCCUPIED);
@@ -147,6 +142,63 @@ public final class BuilderPreviewMarkerLogic {
         }
     }
 
+    /** Diagnostics: full per-cell rods + occupied (expensive on website designs). */
+    public static void forEachReactorMarker(Level level, ReactorBuilderBlockEntity builder, BlockPos builderPos,
+                                            MarkerSink sink) {
+        BlockState state = level.getBlockState(builderPos);
+        if (!(state.getBlock() instanceof ReactorBuilderBlock)) {
+            return;
+        }
+        Direction facing = state.getValue(ReactorBuilderBlock.FACING);
+        AABB aabb = ReactorBuilderBlockEntity.getReactorVolumeAABB(
+                builderPos, facing,
+                builder.getSizeLeft(), builder.getSizeRight(),
+                builder.getSizeHeight(), builder.getSizeDepth());
+
+        int minX = (int) Math.floor(aabb.minX);
+        int minY = (int) Math.floor(aabb.minY);
+        int minZ = (int) Math.floor(aabb.minZ);
+        int maxX = (int) Math.floor(aabb.maxX - 1e-6);
+        int maxY = (int) Math.floor(aabb.maxY - 1e-6);
+        int maxZ = (int) Math.floor(aabb.maxZ - 1e-6);
+
+        int pattern = builder.getRodPattern();
+        int patternMode = builder.getPatternMode();
+        int w = maxX - minX + 1;
+        int h = maxY - minY + 1;
+        int d = maxZ - minZ + 1;
+        int rw = RodPatternLogic.rodSpaceWidth(w, patternMode);
+        int rd = RodPatternLogic.rodSpaceDepth(d, patternMode);
+        int insetXZ = RodPatternLogic.rodSpaceInsetXZ(patternMode);
+        boolean expansionRodAtCenter = (pattern == RodPatternLogic.PATTERN_EXPANSION)
+                ? RodPatternLogic.getExpansionRodAtCenterForPreview(rw, rd)
+                : false;
+
+        for (int lx = insetXZ; lx < w - insetXZ; lx++) {
+            for (int ly = 1; ly < h - 1; ly++) {
+                for (int lz = insetXZ; lz < d - insetXZ; lz++) {
+                    int rx = lx - insetXZ;
+                    int rz = lz - insetXZ;
+                    if (isReactorRodColumn(builder, rx, rz, rw, rd, pattern, expansionRodAtCenter)) {
+                        sink.accept(new BlockPos(minX + lx, minY + ly, minZ + lz), COLOR_ROD);
+                    }
+                }
+            }
+        }
+
+        int rodControllerY = minY + h - 1;
+        for (int rx = 0; rx < rw; rx++) {
+            for (int rz = 0; rz < rd; rz++) {
+                if (isReactorRodColumn(builder, rx, rz, rw, rd, pattern, expansionRodAtCenter)) {
+                    BlockPos ctrlPos = new BlockPos(minX + insetXZ + rx, rodControllerY, minZ + insetXZ + rz);
+                    emitReactorRodController(level, sink, ctrlPos);
+                }
+            }
+        }
+
+        forEachReactorOccupiedMarker(level, builder, builderPos, sink);
+    }
+
     private static void emitReactorRodController(Level level, MarkerSink sink, BlockPos ctrlPos) {
         BlockState blockState = level.getBlockState(ctrlPos);
         if (hasSolidBlock(blockState) && !blockState.is(ModBlocks.ROD_CONTROLLER.get())) {
@@ -155,6 +207,124 @@ public final class BuilderPreviewMarkerLogic {
         sink.accept(ctrlPos, COLOR_ROD_CONTROLLER);
     }
 
+    /**
+     * Occupied blockers only — used by client layer cache. Skips rod/blade/closure baselines
+     * (those come from structure boxes).
+     */
+    public static void forEachTurbineOccupiedMarker(Level level, TurbineBuilderBlockEntity builder,
+                                                    BlockPos builderPos, MarkerSink sink) {
+        BlockState state = level.getBlockState(builderPos);
+        if (!(state.getBlock() instanceof TurbineBuilderBlock)) {
+            return;
+        }
+        Direction facing = state.getValue(TurbineBuilderBlock.FACING);
+        AABB aabb = TurbineBuilderBlockEntity.getTurbineVolumeAABB(
+                builderPos, facing,
+                builder.getSizeLeft(), builder.getSizeRight(),
+                builder.getSizeHeight(), builder.getSizeDepth());
+
+        int minX = (int) Math.floor(aabb.minX);
+        int minY = (int) Math.floor(aabb.minY);
+        int minZ = (int) Math.floor(aabb.minZ);
+        int maxX = (int) Math.floor(aabb.maxX - 1e-6);
+        int maxY = (int) Math.floor(aabb.maxY - 1e-6);
+        int maxZ = (int) Math.floor(aabb.maxZ - 1e-6);
+        int w = maxX - minX + 1;
+        int h = maxY - minY + 1;
+        int d = maxZ - minZ + 1;
+        int coilLayers = builder.getAppliedCoilLayerCount();
+        var growthAxis = builder.getPlacementAxis();
+        TurbineRotorLayout layout = TurbineRotorLayout.from(
+                minX, minY, minZ, maxX, maxY, maxZ, w, h, d, coilLayers, growthAxis);
+        int rw = layout.crossSizeA();
+        int rd = layout.crossSizeB();
+        int pattern = builder.getRodPattern();
+        RegistryAccess registryAccess = level.registryAccess();
+        java.util.function.BiPredicate<Integer, Integer> websiteRodOverride =
+                pattern == TurbineRodPatternLogic.PATTERN_WEBSITE && builder.hasValidWebsiteDesign()
+                        ? builder::websiteIsRodColumn
+                        : null;
+        List<TurbineRodControllerLayout.Center> rodCtrlCenters =
+                TurbineRodPatternLogic.rodColumns(rw, rd, pattern, websiteRodOverride);
+        boolean[][] rodMask = buildTurbineRodMask(rw, rd, rodCtrlCenters);
+        java.util.HashSet<Long> controllerCells = new java.util.HashSet<>(rodCtrlCenters.size() * 2);
+        for (TurbineRodControllerLayout.Center center : rodCtrlCenters) {
+            BlockPos ctrlPos = layout.controllerPos(center);
+            controllerCells.add(ctrlPos.asLong());
+            BlockState ctrlState = level.getBlockState(ctrlPos);
+            if (hasSolidBlock(ctrlState) && !ctrlState.is(ModBlocks.TURBINE_ROD_CONTROLLER.get())) {
+                sink.accept(ctrlPos, COLOR_OCCUPIED);
+            }
+        }
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (controllerCells.contains(pos.asLong())) {
+                        continue;
+                    }
+                    BlockState blockState = level.getBlockState(pos);
+                    boolean onBorder = (x == minX || x == maxX || y == minY || y == maxY || z == minZ || z == maxZ);
+                    boolean hasBlock = hasSolidBlock(blockState);
+
+                    if (onBorder) {
+                        if (layout.isOpenEndCapWorld(x, y, z) && builder.isOpenTop() && blockState.isAir()) {
+                            continue;
+                        }
+                        boolean validFrame = TurbineValidation.isShellBlock(blockState)
+                                || (blockState.is(ModBlocks.TURBINE_ROD_CONTROLLER.get())
+                                && controllerCells.contains(BlockPos.asLong(x, y, z)));
+                        if (hasBlock && !validFrame) {
+                            sink.accept(pos, COLOR_OCCUPIED);
+                        }
+                    } else if (layout.isInRodZone(x, y, z)) {
+                        int rx = layout.crossAFromWorld(x, y, z);
+                        int rz = layout.crossBFromWorld(x, y, z);
+                        boolean isRodCol = rx >= 0 && rx < rw && rz >= 0 && rz < rd && rodMask[rx][rz];
+                        if (isRodCol) {
+                            if (hasBlock && !blockState.is(ModBlocks.TURBINE_ROD.get())
+                                    && !blockState.is(ModBlocks.TURBINE_BLADE.get())) {
+                                sink.accept(pos, COLOR_OCCUPIED);
+                            }
+                        } else if (hasBlock && !blockState.is(ModBlocks.TURBINE_BLADE.get())
+                                && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
+                                && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)) {
+                            sink.accept(pos, COLOR_OCCUPIED);
+                        }
+                    } else if (layout.isClosureDeckWorld(x, y, z)) {
+                        if (hasBlock && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
+                                && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)
+                                && !blockState.isAir()) {
+                            sink.accept(pos, COLOR_OCCUPIED);
+                        }
+                    } else if (layout.isCoilZoneWorld(x, y, z)) {
+                        if (hasBlock && !ElecCoilLoader.isCoilBlock(blockState, registryAccess)
+                                && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
+                                && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)) {
+                            sink.accept(pos, COLOR_OCCUPIED);
+                        }
+                    } else if (hasBlock && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
+                            && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)) {
+                        sink.accept(pos, COLOR_OCCUPIED);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean[][] buildTurbineRodMask(
+            int rw, int rd, List<TurbineRodControllerLayout.Center> rodCtrlCenters) {
+        boolean[][] mask = new boolean[Math.max(0, rw)][Math.max(0, rd)];
+        for (TurbineRodControllerLayout.Center col : rodCtrlCenters) {
+            if (col.rx() >= 0 && col.rx() < rw && col.rz() >= 0 && col.rz() < rd) {
+                mask[col.rx()][col.rz()] = true;
+            }
+        }
+        return mask;
+    }
+
+    /** Diagnostics: full per-cell rods/blades + occupied (expensive on website designs). */
     public static void forEachTurbineMarker(Level level, TurbineBuilderBlockEntity builder, BlockPos builderPos,
                                             MarkerSink sink) {
         BlockState state = level.getBlockState(builderPos);
@@ -184,7 +354,6 @@ public final class BuilderPreviewMarkerLogic {
         int rw = layout.crossSizeA();
         int rd = layout.crossSizeB();
         int pattern = builder.getRodPattern();
-        RegistryAccess registryAccess = level.registryAccess();
         java.util.function.BiPredicate<Integer, Integer> websiteRodOverride =
                 pattern == TurbineRodPatternLogic.PATTERN_WEBSITE && builder.hasValidWebsiteDesign()
                         ? builder::websiteIsRodColumn
@@ -215,65 +384,19 @@ public final class BuilderPreviewMarkerLogic {
 
         emitPlannedBlades(builder, layout, pattern, rodCtrlCenters, websiteRodOverride, sink);
 
+        forEachTurbineOccupiedMarker(level, builder, builderPos, (pos, color) -> {
+            if (color == COLOR_OCCUPIED) {
+                sink.accept(pos, color);
+            }
+        });
+
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
                 for (int z = minZ; z <= maxZ; z++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (isAnyRodControllerCell(layout, rodCtrlCenters, x, y, z)) {
+                    if (!layout.isClosureDeckWorld(x, y, z)) {
                         continue;
                     }
-                    BlockState blockState = level.getBlockState(pos);
-                    boolean onBorder = (x == minX || x == maxX || y == minY || y == maxY || z == minZ || z == maxZ);
-                    boolean hasBlock = hasSolidBlock(blockState);
-
-                    if (onBorder) {
-                        if (layout.isOpenEndCapWorld(x, y, z) && builder.isOpenTop() && blockState.isAir()) {
-                            continue;
-                        }
-                        boolean validFrame = TurbineValidation.isShellBlock(blockState)
-                                || (blockState.is(ModBlocks.TURBINE_ROD_CONTROLLER.get())
-                                && isAnyRodControllerCell(layout, rodCtrlCenters, x, y, z));
-                        if (hasBlock && !validFrame) {
-                            sink.accept(pos, COLOR_OCCUPIED);
-                        }
-                        if (layout.isClosureDeckWorld(x, y, z)) {
-                            sink.accept(pos, COLOR_CLOSURE_DECK);
-                        }
-                    } else if (layout.isInRodZone(x, y, z)) {
-                        int rx = layout.crossAFromWorld(x, y, z);
-                        int rz = layout.crossBFromWorld(x, y, z);
-                        boolean isRodCol = rx >= 0 && rx < rw && rz >= 0 && rz < rd
-                                && isTurbineRodColumn(builder, rx, rz, rw, rd, pattern);
-                        if (isRodCol) {
-                            if (hasBlock && !blockState.is(ModBlocks.TURBINE_ROD.get())
-                                    && !blockState.is(ModBlocks.TURBINE_BLADE.get())) {
-                                sink.accept(pos, COLOR_OCCUPIED);
-                                sink.accept(pos, COLOR_ROD);
-                            }
-                        } else if (hasBlock && !blockState.is(ModBlocks.TURBINE_BLADE.get())
-                                && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
-                                && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)) {
-                            sink.accept(pos, COLOR_OCCUPIED);
-                        }
-                    } else if (layout.isClosureDeckWorld(x, y, z)) {
-                        if (hasBlock && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
-                                && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)
-                                && !blockState.isAir()) {
-                            sink.accept(pos, COLOR_OCCUPIED);
-                            sink.accept(pos, COLOR_CLOSURE_DECK);
-                        } else {
-                            sink.accept(pos, COLOR_CLOSURE_DECK);
-                        }
-                    } else if (layout.isCoilZoneWorld(x, y, z)) {
-                        if (hasBlock && !ElecCoilLoader.isCoilBlock(blockState, registryAccess)
-                                && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
-                                && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)) {
-                            sink.accept(pos, COLOR_OCCUPIED);
-                        }
-                    } else if (hasBlock && !blockState.is(ModBlockTags.TURBINE_SHELL_CASINGS)
-                            && !blockState.is(ModBlockTags.TURBINE_SHELL_GLASSES)) {
-                        sink.accept(pos, COLOR_OCCUPIED);
-                    }
+                    sink.accept(new BlockPos(x, y, z), COLOR_CLOSURE_DECK);
                 }
             }
         }
@@ -413,18 +536,32 @@ public final class BuilderPreviewMarkerLogic {
                 pattern, rw, rd, builder.getWebsiteBladeRingCap());
         Direction rodAxis = layout.growthAxis();
         List<Direction> laterals = TurbineBladePlacement.lateralDirections(rodAxis);
-        for (int t = 0; t < layout.rodExtent(); t++) {
-            for (TurbineRodControllerLayout.Center col : rodCtrlCenters) {
-                int ring = TurbineBladePlacement.effectiveTargetBladeRing(
-                        layout, t, growth, col.rx(), col.rz(), List.of(), ringCap);
-                if (ring <= 0) {
-                    continue;
-                }
-                BlockPos rodPos = layout.rodPos(t, col.rx(), col.rz());
-                for (Direction lateral : laterals) {
-                    BlockPos tipNear = rodPos.relative(lateral, 1);
-                    BlockPos tipFar = rodPos.relative(lateral, ring);
-                    sink.accept(minCorner(tipNear, tipFar), maxCorner(tipNear, tipFar), COLOR_BLADE);
+        int extent = layout.rodExtent();
+        // Merge equal-ring runs along the rod axis — website designs otherwise emit
+        // O(extent × columns × 4) boxes and freeze the client.
+        for (TurbineRodControllerLayout.Center col : rodCtrlCenters) {
+            for (Direction lateral : laterals) {
+                int t = 0;
+                while (t < extent) {
+                    int ring = TurbineBladePlacement.effectiveTargetBladeRing(
+                            layout, t, growth, col.rx(), col.rz(), List.of(), ringCap);
+                    if (ring <= 0) {
+                        t++;
+                        continue;
+                    }
+                    int t0 = t;
+                    while (t + 1 < extent) {
+                        int nextRing = TurbineBladePlacement.effectiveTargetBladeRing(
+                                layout, t + 1, growth, col.rx(), col.rz(), List.of(), ringCap);
+                        if (nextRing != ring) {
+                            break;
+                        }
+                        t++;
+                    }
+                    BlockPos near0 = layout.rodPos(t0, col.rx(), col.rz()).relative(lateral, 1);
+                    BlockPos far1 = layout.rodPos(t, col.rx(), col.rz()).relative(lateral, ring);
+                    sink.accept(minCorner(near0, far1), maxCorner(near0, far1), COLOR_BLADE);
+                    t++;
                 }
             }
         }

@@ -32,6 +32,7 @@ public class TurbineControllerBlockEntityRenderer
         TurbineRotorGeometry geometry;
         @org.jetbrains.annotations.Nullable
         TurbineRotorRodMesh[] rodMeshes;
+        int[] berRodIndices = new int[0];
     }
 
     @Override
@@ -50,6 +51,7 @@ public class TurbineControllerBlockEntityRenderer
         state.controllerPos = be.getBlockPos();
         state.geometry = null;
         state.rodMeshes = null;
+        state.berRodIndices = new int[0];
         state.renderAssembly = false;
 
         TurbineRotorClientRegistry.ClientEntry entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
@@ -71,6 +73,7 @@ public class TurbineControllerBlockEntityRenderer
         state.geometry = entry.geometry;
         state.angleDegrees = entry.getAngleDegrees(partialTicks, be.getBlockPos());
         state.rodMeshes = TurbineRotorMeshCache.getOrBuild(be.getBlockPos(), entry.geometry);
+        state.berRodIndices = TurbineRotorLod.resolveBerRodIndices(entry.geometry);
         // Hide must be on whenever BER draws; walk-into-range can miss wasSpinning transitions.
         TurbineRotorClientRegistry.ensureHiddenWhileAnimating(be);
     }
@@ -84,7 +87,9 @@ public class TurbineControllerBlockEntityRenderer
         if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get()
                 || !state.renderAssembly
                 || state.geometry == null
-                || state.rodMeshes == null) {
+                || state.rodMeshes == null
+                || state.berRodIndices == null
+                || state.berRodIndices.length == 0) {
             return;
         }
 
@@ -94,9 +99,12 @@ public class TurbineControllerBlockEntityRenderer
         TurbineRotorRodMesh[] meshes = state.rodMeshes;
         int light = state.lightCoords;
 
-        for (int i = 0; i < rods.length && i < meshes.length; i++) {
-            TurbineRotorGeometry.BakedRod rod = rods[i];
-            TurbineRotorRodMesh mesh = meshes[i];
+        for (int idx : state.berRodIndices) {
+            if (idx < 0 || idx >= rods.length || idx >= meshes.length) {
+                continue;
+            }
+            TurbineRotorGeometry.BakedRod rod = rods[idx];
+            TurbineRotorRodMesh mesh = meshes[idx];
             if (mesh == null || mesh.isEmpty()) {
                 continue;
             }

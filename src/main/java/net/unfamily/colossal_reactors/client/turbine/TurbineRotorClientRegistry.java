@@ -443,9 +443,13 @@ public final class TurbineRotorClientRegistry {
      * Formed idle turbines keep world-static meshes — no hide + no BER submit storm.
      */
     private static boolean shouldHideStaticBlocks(ClientEntry entry) {
-        return entry.hasRenderableGeometry()
-                && entry.visibility == VisibilityState.ACTIVE
-                && entry.shouldAnimate();
+        if (!entry.hasRenderableGeometry()
+                || entry.visibility != VisibilityState.ACTIVE
+                || !entry.shouldAnimate()) {
+            return false;
+        }
+        // LOD disable: keep all world-static rods (no BER).
+        return TurbineRotorLod.resolveMode(entry.geometry) != TurbineRotorLod.Mode.DISABLED;
     }
 
     public static boolean shouldAnimate(TurbineControllerBlockEntity controller) {
@@ -457,6 +461,7 @@ public final class TurbineRotorClientRegistry {
 
     /**
      * BER draws the rotor only while spinning; formed idle uses static world blocks.
+     * Large turbines may LOD-disable BER entirely.
      */
     public static boolean shouldRunBer(TurbineControllerBlockEntity controller) {
         ClientEntry entry = ENTRIES.get(controller.getBlockPos());
@@ -467,6 +472,9 @@ public final class TurbineRotorClientRegistry {
             return false;
         }
         if (!entry.shouldAnimate()) {
+            return false;
+        }
+        if (TurbineRotorLod.resolveMode(entry.geometry) == TurbineRotorLod.Mode.DISABLED) {
             return false;
         }
         return TurbineRotorVisibility.shouldRenderAssembly(entry.geometry);
@@ -666,8 +674,9 @@ public final class TurbineRotorClientRegistry {
         LongOpenHashSet old = new LongOpenHashSet(entry.activeHiddenPositions);
         entry.activeHiddenPositions.clear();
         if (shouldHideStaticBlocks(entry) && entry.geometry != null) {
-            // While spinning, hide all static rods+blades; BER mesh redraws the full set.
-            entry.activeHiddenPositions.addAll(entry.geometry.bladeHidePositions());
+            // Hide only rods that BER draws (perimeter/full LOD); inner rods stay world-static.
+            int[] berRods = TurbineRotorLod.resolveBerRodIndices(entry.geometry);
+            entry.activeHiddenPositions.addAll(TurbineRotorLod.hidePositionsForBer(entry.geometry, berRods));
         }
         if (!hiddenSetsEqual(old, entry.activeHiddenPositions)) {
             notifyHiddenDiff(old, entry.activeHiddenPositions);
