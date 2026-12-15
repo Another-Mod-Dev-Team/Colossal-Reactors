@@ -273,6 +273,11 @@ public class ColossalReactors {
         }
 
         @SubscribeEvent
+        static void onBakingCompleted(net.neoforged.neoforge.client.event.ModelEvent.BakingCompleted event) {
+            TurbineRotorClientRegistration.onBakingCompleted(event);
+        }
+
+        @SubscribeEvent
         static void registerTurbineBer(EntityRenderersEvent.RegisterRenderers event) {
             TurbineRotorClientRegistration.registerRenderers(event);
         }

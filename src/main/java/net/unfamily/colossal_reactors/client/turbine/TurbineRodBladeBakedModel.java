@@ -48,7 +48,9 @@ public class TurbineRodBladeBakedModel extends BakedModelWrapper<BakedModel> {
             if (pos == null) {
                 pos = CURRENT_POS.get();
             }
-            if (pos != null && TurbineRotorAnimationManager.shouldHideStatic(pos)) {
+            if (pos != null
+                    && !TurbineRotorMeshCache.isBaking()
+                    && TurbineRotorAnimationManager.shouldHideStatic(pos)) {
                 return Collections.emptyList();
             }
             List<BakedQuad> quads = originalModel.getQuads(state, side, rand, extraData, renderType);

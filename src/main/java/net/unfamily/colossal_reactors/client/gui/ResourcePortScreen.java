@@ -144,8 +144,9 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
                 : PortMode.EXTRACT;
     }
 
+    /** Turbine only: Liquid↔Gas with no Mek — button disabled. Reactor keeps Items↔Liquid cycling. */
     private boolean isGasMediumLocked() {
-        return !mekLoaded && (menu.isTurbinePort() || menu.getPortMedium() == PortMedium.LIQUID);
+        return !mekLoaded && menu.isTurbinePort();
     }
 
     private void onMediumClick() {
@@ -226,15 +227,17 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
             btnMode.setTooltip(Tooltip.create(Component.translatable(modeTooltipKey(mode))));
         }
 
-        // Without Mekanism, Gas is unavailable: visually disable when next medium would be Gas.
-        boolean gasUnavailable = !mekLoaded && (menu.isTurbinePort() || medium == PortMedium.LIQUID);
-        if (lastMedium != medium || lastGasUnavailable != gasUnavailable) {
-            lastMedium = medium;
+        // Turbine without Mek: disable medium (only Liquid↔Gas). Reactor stays active (can return to Items).
+        boolean gasUnavailable = isGasMediumLocked();
+        // Display Liquid if server still reports Gas without Mek (fallback).
+        PortMedium displayMedium = (!mekLoaded && medium == PortMedium.GAS) ? PortMedium.LIQUID : medium;
+        if (lastMedium != displayMedium || lastGasUnavailable != gasUnavailable) {
+            lastMedium = displayMedium;
             lastGasUnavailable = gasUnavailable;
-            applyMediumLabel(btnMedium, mediumLabel(medium), mediumColor(medium), gasUnavailable);
+            applyMediumLabel(btnMedium, mediumLabel(displayMedium), mediumColor(displayMedium), gasUnavailable);
             btnMedium.setTooltip(Tooltip.create(Component.translatable(
                     gasUnavailable ? "gui.colossal_reactors.resource_port.medium.gas_requires_mekanism"
-                            : mediumTooltipKey(medium))));
+                            : mediumTooltipKey(displayMedium))));
         }
 
         if (btnFilter != null && (lastFilter != filter || lastMode != mode)) {

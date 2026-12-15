@@ -31,6 +31,10 @@ public final class TurbineRotorClientRegistration {
         wrapRodBladeModels(models);
     }
 
+    public static void onBakingCompleted(ModelEvent.BakingCompleted event) {
+        TurbineRotorMeshCache.clearAll();
+    }
+
     public static void registerRenderLayers() {
         ItemBlockRenderTypes.setRenderLayer(ModBlocks.TURBINE_ROD.get(), RenderType.cutout());
         ItemBlockRenderTypes.setRenderLayer(ModBlocks.TURBINE_BLADE.get(), RenderType.cutout());

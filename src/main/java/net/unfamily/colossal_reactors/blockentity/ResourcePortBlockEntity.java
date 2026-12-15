@@ -120,8 +120,8 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
                 case DATA_POS_Y -> worldPosition.getY();
                 case DATA_POS_Z -> worldPosition.getZ();
                 case DATA_ALLOW_SOLID -> mediumFlags.isAllowSolid() ? 1 : 0;
-                case DATA_ALLOW_LIQUID -> mediumFlags.isAllowLiquid() ? 1 : 0;
-                case DATA_ALLOW_GAS -> mediumFlags.isAllowGas() ? 1 : 0;
+                case DATA_ALLOW_LIQUID -> isAllowLiquid() ? 1 : 0;
+                case DATA_ALLOW_GAS -> isAllowGas() ? 1 : 0;
                 case DATA_GAS_AMOUNT -> lowLong(getGasAmountMbLong());
                 case DATA_GAS_CAPACITY -> lowLong(getGasCapacityMbLong());
                 case DATA_PORT_FILTER -> portFilter.getId();
@@ -225,7 +225,7 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
      */
     public int receiveFluidFromReactor(FluidStack stack) {
         if (stack.isEmpty() || (portMode != PortMode.EXTRACT && portMode != PortMode.EJECT)) return 0;
-        if (!mediumFlags.isAllowLiquid() || mediumFlags.isAllowGas()) return 0;
+        if (!isAllowLiquid() || isAllowGas()) return 0;
         if (!acceptsReactorFluidPush(stack)) return 0;
         long filled = fluidTank.fillLong(stack, false);
         return filled > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) filled;
@@ -237,7 +237,7 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
      */
     public int receiveFluidFromTurbine(FluidStack stack) {
         if (stack.isEmpty() || (portMode != PortMode.EXTRACT && portMode != PortMode.EJECT)) return 0;
-        if (!mediumFlags.isAllowLiquid() || mediumFlags.isAllowGas()) return 0;
+        if (!isAllowLiquid() || isAllowGas()) return 0;
         long filled = fluidTank.fillLong(stack, false);
         return filled > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) filled;
     }
@@ -248,13 +248,13 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
         if (portMode != PortMode.EXTRACT && portMode != PortMode.EJECT) return 0;
         if (!acceptsReactorGasPush(chemicalStack)) {
             LOGGER.debug("[CR-port] receiveGasFromReactor: rejected push at {} (mode={} gas={} liq={} amountMb={} capMb={})",
-                    getBlockPos(), portMode, mediumFlags.isAllowGas(), mediumFlags.isAllowLiquid(),
+                    getBlockPos(), portMode, isAllowGas(), isAllowLiquid(),
                     getGasAmountMb(), getGasCapacityMb());
             return 0;
         }
         if (!canAcceptChemicalFromReactor(chemicalStack)) {
             LOGGER.debug("[CR-port] receiveGasFromReactor: canAcceptChemicalFromReactor=false at {} (mode={} gas={} liq={} amountMb={} capMb={})",
-                    getBlockPos(), portMode, mediumFlags.isAllowGas(), mediumFlags.isAllowLiquid(),
+                    getBlockPos(), portMode, isAllowGas(), isAllowLiquid(),
                     getGasAmountMb(), getGasCapacityMb());
             return 0;
         }
@@ -280,13 +280,13 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
     /** True if this port is in EXTRACT or EJECT and has fluid tank space. */
     public boolean canAcceptFluidFromReactor() {
         if (portMode != PortMode.EXTRACT && portMode != PortMode.EJECT) return false;
-        if (!mediumFlags.isAllowLiquid() || mediumFlags.isAllowGas()) return false;
+        if (!isAllowLiquid() || isAllowGas()) return false;
         return fluidTank.getFluidAmountLong() < fluidTank.getCapacityLong();
     }
 
     public boolean canAcceptGasFromReactor() {
         if (portMode != PortMode.EXTRACT && portMode != PortMode.EJECT) return false;
-        if (!mediumFlags.isAllowGas() || mediumFlags.isAllowLiquid()) return false;
+        if (!isAllowGas() || isAllowLiquid()) return false;
         return getGasAmountMbLong() < getGasCapacityMbLong();
     }
 
@@ -350,7 +350,7 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
         FluidStack inItem = itemHandler.getFluidInTank(0);
         if (!inItem.isEmpty()) {
             // Exclusive medium: liquid mode already implies !gas; do not dual-medium-block buckets.
-            if (!mediumFlags.isAllowLiquid() || !acceptsFluidForCapability(inItem)) {
+            if (!isAllowLiquid() || !acceptsFluidForCapability(inItem)) {
                 return false;
             }
             if (blockHandler.fill(inItem.copy(), IFluidHandler.FluidAction.SIMULATE) > 0) {
@@ -362,7 +362,7 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
                 }
             }
         } else {
-            if (!mediumFlags.isAllowLiquid()) {
+            if (!isAllowLiquid()) {
                 return false;
             }
             FluidStack inBlock = blockHandler.getFluidInTank(0);
@@ -595,7 +595,8 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
     }
 
     public PortMedium getPortMedium() {
-        return mediumFlags.getMedium();
+        // Without Mekanism, Gas operates as Liquid (reactor + turbine).
+        return clampMedium(mediumFlags.getMedium());
     }
 
     public void setPortMedium(PortMedium medium) {
@@ -608,21 +609,26 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
 
     public void cyclePortMedium() {
         boolean gasAvailable = MekChemicalHelper.isLoaded();
+        // Normalize Gas-without-Mek to Liquid before cycling so reactor can still reach Items.
+        mediumFlags.setMedium(clampMedium(mediumFlags.getMedium()));
         if (isTurbineResourcePort()) {
             mediumFlags.cycleTurbine(gasAvailable);
         } else {
             mediumFlags.cycleReactor(gasAvailable);
         }
+        mediumFlags.setMedium(clampMedium(mediumFlags.getMedium()));
         setChanged();
     }
 
     public void cyclePortMediumBack() {
         boolean gasAvailable = MekChemicalHelper.isLoaded();
+        mediumFlags.setMedium(clampMedium(mediumFlags.getMedium()));
         if (isTurbineResourcePort()) {
             mediumFlags.cycleTurbineBack(gasAvailable);
         } else {
             mediumFlags.cycleReactorBack(gasAvailable);
         }
+        mediumFlags.setMedium(clampMedium(mediumFlags.getMedium()));
         setChanged();
     }
 
@@ -637,15 +643,21 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
     }
 
     public boolean isAllowSolid() {
-        return mediumFlags.isAllowSolid();
+        return getPortMedium().isSolid();
     }
 
+    /** Liquid transport, or Gas without Mekanism (falls back to liquid operation). */
     public boolean isAllowLiquid() {
-        return mediumFlags.isAllowLiquid();
+        PortMedium medium = mediumFlags.getMedium();
+        if (medium.isLiquid()) {
+            return true;
+        }
+        return medium.isGas() && !MekChemicalHelper.isLoaded();
     }
 
+    /** Gas transport only when Mekanism is present. */
     public boolean isAllowGas() {
-        return mediumFlags.isAllowGas();
+        return mediumFlags.isAllowGas() && MekChemicalHelper.isLoaded();
     }
 
     @Override
@@ -779,7 +791,7 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
     private final class FilteredFluidHandler implements IFluidHandler {
         private boolean allowLiquidFill() {
             // Exclusive PortMedium: liquid is never combined with gas.
-            return portMode == PortMode.INSERT && mediumFlags.isAllowLiquid();
+            return portMode == PortMode.INSERT && isAllowLiquid();
         }
 
         private boolean allowFill() {
@@ -1029,11 +1041,11 @@ public class ResourcePortBlockEntity extends BlockEntity implements MenuProvider
     }
 
     private boolean allowChemicalFill() {
-        return portMode == PortMode.INSERT && mediumFlags.isAllowGas();
+        return portMode == PortMode.INSERT && isAllowGas();
     }
 
     private boolean allowChemicalDrain() {
         return (portMode == PortMode.EXTRACT || portMode == PortMode.EJECT)
-                && mediumFlags.isAllowGas() && !mediumFlags.isAllowLiquid();
+                && isAllowGas() && !isAllowLiquid();
     }
 }
