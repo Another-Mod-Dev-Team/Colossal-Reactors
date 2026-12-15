@@ -58,6 +58,8 @@ public final class TurbineRotorClientRegistry {
         boolean wasSpinning;
         VisibilityState visibility = VisibilityState.INACTIVE;
         int structureCheckCooldown;
+        /** True after {@link #ensureGloballyRenderedOnce} registered this BE for offscreen BER. */
+        boolean globallyRegistered;
         /** Positions hidden for static rod/blade bake while this turbine is animating (per-controller). */
         final LongOpenHashSet activeHiddenPositions = new LongOpenHashSet();
 
@@ -214,19 +216,16 @@ public final class TurbineRotorClientRegistry {
         if (!fromStructurePacket && !controller.getCachedResult().valid()) {
             if (!ensureValidationResult(controller, level, ctrlState, forceValidation)) {
                 updateEntryHiddenPositions(entry);
-                markAssemblyRenderDirty(controller);
                 return;
             }
         } else if (fromStructurePacket && !controller.getCachedResult().valid()) {
             if (!ensureValidationResult(controller, level, ctrlState, true)) {
                 updateEntryHiddenPositions(entry);
-                markAssemblyRenderDirty(controller);
                 return;
             }
         } else if (!fromStructurePacket && forceValidation) {
             if (!ensureValidationResult(controller, level, ctrlState, true)) {
                 updateEntryHiddenPositions(entry);
-                markAssemblyRenderDirty(controller);
                 return;
             }
         }
@@ -239,9 +238,10 @@ public final class TurbineRotorClientRegistry {
         }
         entry.geometry = geometry;
         entry.appliedStructureRevision = revision;
+        entry.globallyRegistered = false;
         updateVisibility(entry);
+        // Hide-set diff already dirties individual cells — avoid full-AABB setBlocksDirty.
         updateEntryHiddenPositions(entry);
-        markAssemblyRenderDirty(controller);
     }
 
     /**
@@ -269,14 +269,12 @@ public final class TurbineRotorClientRegistry {
                 || wasHidingStatic != shouldHideStaticBlocks(entry)
                 || prevVisibility != entry.visibility) {
             updateEntryHiddenPositions(entry);
-            markAssemblyRenderDirty(controller);
         }
     }
 
     /** Clears all client caches for this controller (VISUAL OFF, chunk unload). */
     public static void resetAllCaches(TurbineControllerBlockEntity controller) {
         removeEntry(controller.getBlockPos());
-        markAssemblyRenderDirty(controller);
     }
 
     /** @deprecated use {@link #resetGeometryCache} */
@@ -317,7 +315,6 @@ public final class TurbineRotorClientRegistry {
         updateVisibility(entry);
         if (prevVisibility != entry.visibility) {
             updateEntryHiddenPositions(entry);
-            markAssemblyRenderDirty(controller);
         }
         if (entry.visibility != VisibilityState.ACTIVE) {
             return;
@@ -456,10 +453,22 @@ public final class TurbineRotorClientRegistry {
         return TurbineRotorVisibility.shouldRenderAssembly(entry.geometry);
     }
 
-    /** MC 26: large assemblies need global BER registration when {@link TurbineControllerBlockEntityRenderer#shouldRenderOffScreen()} is on. */
+    /** @deprecated use {@link #ensureGloballyRenderedOnce} */
     public static void ensureGloballyRendered(TurbineControllerBlockEntity controller) {
+        ensureGloballyRenderedOnce(controller);
+    }
+
+    /**
+     * MC 26: large assemblies need global BER registration when offscreen render is on.
+     * Registers at most once per client entry (cleared on remove).
+     */
+    public static void ensureGloballyRenderedOnce(TurbineControllerBlockEntity controller) {
         if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get()
                 || !ClientConfig.TURBINE_ROTOR_RENDER_OFFSCREEN.get()) {
+            return;
+        }
+        ClientEntry entry = ENTRIES.get(controller.getBlockPos());
+        if (entry == null || entry.globallyRegistered) {
             return;
         }
         Level level = controller.getLevel();
@@ -470,7 +479,23 @@ public final class TurbineRotorClientRegistry {
         var renderer = dispatcher.getRenderer(controller);
         if (renderer != null && renderer.shouldRenderOffScreen()) {
             clientLevel.onBlockEntityAdded(controller);
+            entry.globallyRegistered = true;
         }
+    }
+
+    /**
+     * LOD from camera to assembly bounds: full blades nearby, rods-only farther (still spinning).
+     */
+    public static TurbineRotorRenderHelper.LodLevel resolveLod(AABB bounds, net.minecraft.world.phys.Vec3 camera) {
+        double cx = (bounds.minX + bounds.maxX) * 0.5;
+        double cy = (bounds.minY + bounds.maxY) * 0.5;
+        double cz = (bounds.minZ + bounds.maxZ) * 0.5;
+        double distSq = camera.distanceToSqr(cx, cy, cz);
+        double full = ClientConfig.TURBINE_ROTOR_LOD_FULL_DISTANCE.get();
+        if (distSq <= full * full) {
+            return TurbineRotorRenderHelper.LodLevel.FULL;
+        }
+        return TurbineRotorRenderHelper.LodLevel.RODS_ONLY;
     }
 
     public static boolean hasRenderableGeometry(TurbineControllerBlockEntity controller) {
@@ -554,7 +579,6 @@ public final class TurbineRotorClientRegistry {
         entry.wasSpinning = entry.shouldAnimate();
         if (wasAnimating != entry.shouldAnimate()) {
             updateEntryHiddenPositions(entry);
-            markAssemblyRenderDirty(controller);
         }
     }
 

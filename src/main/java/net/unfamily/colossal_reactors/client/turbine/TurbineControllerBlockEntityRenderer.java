@@ -14,17 +14,14 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.unfamily.colossal_reactors.ClientConfig;
 import net.unfamily.colossal_reactors.blockentity.TurbineControllerBlockEntity;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Renders spinning turbine rods and blades from the controller block entity (MC 26 render pipeline).
+ * Renders spinning turbine rods and blades from baked geometry (MC 26 render pipeline).
+ * Submit path does not walk the world for blade collection.
  */
 public class TurbineControllerBlockEntityRenderer
         implements BlockEntityRenderer<TurbineControllerBlockEntity, TurbineControllerBlockEntityRenderer.RotorRenderState> {
@@ -42,10 +39,10 @@ public class TurbineControllerBlockEntityRenderer
         boolean renderAssembly;
         float angleDegrees;
         BlockPos controllerPos = BlockPos.ZERO;
-        final List<RodEntry> rods = new ArrayList<>();
+        @org.jetbrains.annotations.Nullable
+        TurbineRotorGeometry geometry;
+        TurbineRotorRenderHelper.LodLevel lod = TurbineRotorRenderHelper.LodLevel.FULL;
     }
-
-    public record RodEntry(BlockPos pos, Direction axis) {}
 
     @Override
     public RotorRenderState createRenderState() {
@@ -60,26 +57,28 @@ public class TurbineControllerBlockEntityRenderer
             Vec3 cameraPosition,
             ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderState.extractBase(be, state, breakProgress);
-        state.rods.clear();
         state.controllerPos = be.getBlockPos();
-        TurbineRotorClientRegistry.ensureAssemblyState(be);
-        TurbineRotorClientRegistry.ensureGloballyRendered(be);
+        state.geometry = null;
+        state.renderAssembly = false;
+
+        TurbineRotorClientRegistry.ClientEntry entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
+        if (entry == null || entry.geometry == null) {
+            TurbineRotorClientRegistry.ensureAssemblyState(be);
+            entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
+        }
+        TurbineRotorClientRegistry.ensureGloballyRenderedOnce(be);
         if (!TurbineRotorClientRegistry.shouldRunBer(be)) {
-            state.renderAssembly = false;
             return;
         }
         TurbineRotorAnimationManager.pollController(be, partialTicks);
-        TurbineRotorAnimationManager.RotorState anim = TurbineRotorAnimationManager.getState(be.getBlockPos());
-        if (anim == null) {
-            state.renderAssembly = false;
+        entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
+        if (entry == null || entry.geometry == null || entry.geometry.isEmpty()) {
             return;
         }
         state.renderAssembly = true;
-        state.angleDegrees = anim.getAngleDegrees(partialTicks);
-        long[] rodPositions = anim.rodPositions();
-        for (int i = 0; i < rodPositions.length; i++) {
-            state.rods.add(new RodEntry(BlockPos.of(rodPositions[i]), anim.rodFacing(i)));
-        }
+        state.geometry = entry.geometry;
+        state.angleDegrees = entry.getAngleDegrees(partialTicks, be.getBlockPos());
+        state.lod = TurbineRotorClientRegistry.resolveLod(entry.geometry.bounds(), cameraPosition);
     }
 
     @Override
@@ -88,24 +87,21 @@ public class TurbineControllerBlockEntityRenderer
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,
             CameraRenderState camera) {
-        if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get() || !state.renderAssembly) {
-            return;
-        }
-        Level level = Minecraft.getInstance().level;
-        if (level == null) {
+        if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get() || !state.renderAssembly || state.geometry == null) {
             return;
         }
 
         float angleRad = (float) Math.toRadians(state.angleDegrees);
         BlockPos ctrl = state.controllerPos;
+        TurbineRotorGeometry.BakedRod[] rods = state.geometry.bakedRods();
+        TurbineRotorRenderHelper.LodLevel lod = state.lod;
 
-        for (RodEntry rod : state.rods) {
-            TurbineRotorRenderHelper.renderRodAssembly(
-                    level,
+        for (TurbineRotorGeometry.BakedRod rod : rods) {
+            TurbineRotorRenderHelper.renderBakedRodAssembly(
                     ctrl,
-                    rod.pos(),
-                    rod.axis(),
+                    rod,
                     angleRad,
+                    lod,
                     poseStack,
                     (blockState, stack, lightAt) -> submitBlockModel(
                             blockState, stack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY));
@@ -122,7 +118,6 @@ public class TurbineControllerBlockEntityRenderer
         if (blockModelRenderState.isEmpty()) {
             return;
         }
-        // Transforms live on poseStack (see TurbineRotorRenderHelper); update() already filled modelParts.
         blockModelRenderState.submit(poseStack, submitNodeCollector, light, overlay, 0);
     }
 
@@ -142,5 +137,4 @@ public class TurbineControllerBlockEntityRenderer
     public int getViewDistance() {
         return ClientConfig.getTurbineRotorRenderDistanceBlocks();
     }
-
 }

@@ -50,8 +50,6 @@ A porta da turbina usa o mesmo layout de tela da porta do reator, mas **sem file
 | **Líquido** | Clique para permitir ou bloquear fluidos por esta porta. |
 | **Gás** | Clique para permitir ou bloquear gases do Mekanism por esta porta. |
 
-Portas de turbina ciclam só **Líquido ↔ Gás**. **Gás requer Mekanism** — sem ele o botão de meio fica **desativado** e indica que Gás precisa do Mekanism (você permanece em Líquido).
-
 ### Tanques e descarte
 
 | Controle | Dica |

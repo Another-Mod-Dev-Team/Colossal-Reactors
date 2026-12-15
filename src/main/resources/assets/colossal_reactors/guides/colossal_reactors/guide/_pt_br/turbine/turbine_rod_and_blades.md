@@ -67,14 +67,3 @@ O [Construtor da Turbina](turbine_builder.md) pode colocar barras, hélices e co
 - **Personalizada / Nenhum** — casca (e bobinas na Personalizada) sem o conteúdo do rotor.
 
 Colocar hélices à mão com o item segue a mesma ordem de anéis do construtor.
-
-## Hélices físicas vs lógicas
-
-Duas contagens diferentes importam:
-
-| Contagem | Significado | Uso |
-|----------|-------------|-----|
-| **Físicas** | Blocos de hélice únicos no mundo | Materiais do construtor, progresso de colocação, GUI “a construir” |
-| **Lógicas** | Contagem por barra incluindo hélices **compartilhadas** entre barras vizinhas | Eficiência / vazão de vapor em runtime |
-
-Hélices compartilhadas entre barras são intencionais: o total lógico pode ser **maior** que a contagem física. Isso não é contagem dupla a “corrigir” — o construtor estima e coloca só hélices **físicas**.

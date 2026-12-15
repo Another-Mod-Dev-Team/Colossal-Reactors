@@ -145,7 +145,14 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
                 : PortMode.EXTRACT;
     }
 
+    private boolean isGasMediumLocked() {
+        return !mekLoaded && (menu.isTurbinePort() || menu.getPortMedium() == PortMedium.LIQUID);
+    }
+
     private void onMediumClick() {
+        if (isGasMediumLocked()) {
+            return;
+        }
         BlockPos pos = menu.getSyncedBlockPos();
         if (pos.equals(BlockPos.ZERO)) {
             return;
@@ -155,6 +162,9 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
     }
 
     private void onMediumClickBack() {
+        if (isGasMediumLocked()) {
+            return;
+        }
         BlockPos pos = menu.getSyncedBlockPos();
         if (pos.equals(BlockPos.ZERO)) {
             return;
@@ -226,17 +236,17 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
             btnMode.setTooltip(Tooltip.create(Component.translatable(modeTooltipKey(mode))));
         }
 
-        // Without Mekanism, Gas is unavailable: disable when the next medium would be Gas.
+        // Without Mekanism, Gas is unavailable: visually disable when next medium would be Gas.
         boolean gasUnavailable = !mekLoaded && (menu.isTurbinePort() || medium == PortMedium.LIQUID);
         if (lastMedium != medium || lastGasUnavailable != gasUnavailable) {
             lastMedium = medium;
             lastGasUnavailable = gasUnavailable;
-            applyMediumLabel(btnMedium, mediumLabel(medium), mediumColor(medium));
+            applyMediumLabel(btnMedium, mediumLabel(medium), mediumColor(medium), gasUnavailable);
+            // Keep Tooltip set; also draw in extractTooltip because inactive widgets often skip hover tips.
             btnMedium.setTooltip(Tooltip.create(Component.translatable(
                     gasUnavailable ? "gui.colossal_reactors.resource_port.medium.gas_requires_mekanism"
                             : mediumTooltipKey(medium))));
         }
-        btnMedium.active = !gasUnavailable;
 
         if (btnFilter != null && (lastFilter != filter || lastMode != mode)) {
             lastFilter = filter;
@@ -286,10 +296,16 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
         button.active = true;
     }
 
-    private static void applyMediumLabel(Button button, MutableComponent text, int fgColor) {
-        button.setMessage(text.withStyle(ChatFormatting.BOLD));
-        button.setFGColor(fgColor);
-        button.active = true;
+    private static void applyMediumLabel(Button button, MutableComponent text, int fgColor, boolean disabled) {
+        if (disabled) {
+            button.setMessage(text.withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.BOLD));
+            button.setFGColor(0x808080);
+            button.active = false;
+        } else {
+            button.setMessage(text.withStyle(ChatFormatting.BOLD));
+            button.setFGColor(fgColor);
+            button.active = true;
+        }
     }
 
     private void sendDump(byte tankType) {
@@ -389,6 +405,13 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
     @Override
     protected void extractTooltip(net.minecraft.client.gui.GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         super.extractTooltip(guiGraphics, mouseX, mouseY);
+        // Inactive medium button: vanilla often skips widget tooltips — draw Mek lock tip ourselves.
+        if (btnMedium != null && !btnMedium.active && btnMedium.isMouseOver(mouseX, mouseY) && isGasMediumLocked()) {
+            guiGraphics.setTooltipForNextFrame(font,
+                    List.of(Component.translatable("gui.colossal_reactors.resource_port.medium.gas_requires_mekanism")
+                            .getVisualOrderText()),
+                    mouseX, mouseY);
+        }
         if (mekLoaded) {
             tooltipGas(guiGraphics, mouseX, mouseY);
         }

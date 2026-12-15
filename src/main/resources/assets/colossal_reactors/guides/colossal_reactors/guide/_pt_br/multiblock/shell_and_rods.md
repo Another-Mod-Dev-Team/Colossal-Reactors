@@ -36,8 +36,6 @@ O **Controlador de Barras** fica na **camada superior da casca** onde você dese
 
 - As **Barras de Reator** guardam itens de combustível. Coloque-as onde seu projeto permitir; a adjacência e o layout alteram a **geração de RF** e o **consumo de combustível** nos mostradores do controlador.
 
-- **Adjacência das barras** (cada vizinho horizontal que é outra barra **ou** a casca): cerca de **−20% de energia** e **−15% de consumo de combustível** por lado (padrão do pack; configurável). Espaçar as barras aumenta a RF, mas também queima mais combustível.
-
 - Insira e extraia combustível pelo **Controlador do Reator** ou por automação que mire nos espaços de combustível (veja a página do controlador).
 
 ## Dissipadores de calor (passivos)
@@ -46,13 +44,7 @@ O **Controlador de Barras** fica na **camada superior da casca** onde você dese
 
 Eles alteram a **geração de RF** e o **consumo de combustível** conforme você preenche as células internas ao lado das barras. Mostradores **térmicos/de instabilidade** que dependem deles aparecem **apenas** quando o pack ativa a **instabilidade do reator**; caso contrário, não existe uma mecânica separada de "temperatura" ligada aos dissipadores.
 
-Blocos de armazenamento de **grafite** e **gelo** cortam forte o consumo (multiplicador de combustível **2,5**) e escalam a energia na mesma proporção (**energy = 1 / fuel → 0,4** por padrão) — eles **não** destroem RF. O superaquecimento (com instabilidade ativa) ainda segue o multiplicador de combustível.
-
 Eles **não** são consumidos como o circuito de resfriamento ativo.
-
-## Blocos de armazenamento (combustíveis)
-
-**Califórnio** e **Torta Vermelha** também têm **blocos de armazenamento** (craft 9 itens ↔ 1 bloco). A Torta Vermelha continua um combustível sólido de alto nível; o bloco serve para armazenamento compacto e tags (`c:storage_blocks/...`).
 
 ## Refrigerante (ativo)
 

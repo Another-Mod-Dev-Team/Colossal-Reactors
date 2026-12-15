@@ -10,19 +10,37 @@ import net.unfamily.colossal_reactors.block.ModBlocks;
 import net.unfamily.colossal_reactors.block.TurbineRodBlock;
 import net.unfamily.colossal_reactors.blockentity.TurbineControllerBlockEntity;
 import net.unfamily.colossal_reactors.turbine.TurbineBladePlacement;
+import net.unfamily.colossal_reactors.turbine.TurbineRodConnectorVisibility;
 import net.unfamily.colossal_reactors.turbine.TurbineValidation;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Immutable snapshot of turbine rod/blade layout for client rendering.
+ * Blade positions and BlockStates are baked once per structure revision so submit never walks the world.
  */
 public record TurbineRotorGeometry(
         long[] rodPositions,
         byte[] rodFacings,
+        BakedRod[] bakedRods,
         LongOpenHashSet bladeHidePositions,
         AABB bounds,
         int structureRevision,
         long geometryFingerprint) {
+
+    /** One rod with pre-collected blades and states for zero world-walk submit. */
+    public record BakedRod(
+            BlockPos rodPos,
+            Direction axis,
+            BlockState rodState,
+            BlockPos[] bladePositions,
+            BlockState[] bladeStates,
+            int connectorMask) {
+        public int bladeCount() {
+            return bladePositions.length;
+        }
+    }
 
     public boolean isEmpty() {
         return rodPositions.length == 0;
@@ -46,12 +64,13 @@ public record TurbineRotorGeometry(
             int structureRevision) {
         long[] rods = scanRods(level, result);
         byte[] facings = scanFacings(level, rods);
-        LongOpenHashSet hide = buildBladeHideSet(level, rods, facings);
+        BakedRod[] baked = bakeRods(level, rods, facings);
+        LongOpenHashSet hide = buildHideSet(baked);
         AABB bounds = new AABB(
                 result.minX(), result.minY(), result.minZ(),
                 result.maxX() + 1.0, result.maxY() + 1.0, result.maxZ() + 1.0);
         long fingerprint = computeFingerprint(rods, facings);
-        return new TurbineRotorGeometry(rods, facings, hide, bounds, structureRevision, fingerprint);
+        return new TurbineRotorGeometry(rods, facings, baked, hide, bounds, structureRevision, fingerprint);
     }
 
     /** Uses cached rod arrays from the controller when revision matches. */
@@ -69,14 +88,46 @@ public record TurbineRotorGeometry(
         long[] rods = source.getCachedRodPositions();
         byte[] facings = source.getCachedRodFacings();
         if (rods.length > 0 && serverRevision == appliedRevision && cachedRodsMatchWorld(level, result, rods)) {
-            LongOpenHashSet hide = buildBladeHideSet(level, rods, facings);
+            BakedRod[] baked = bakeRods(level, rods, facings);
+            LongOpenHashSet hide = buildHideSet(baked);
             AABB bounds = new AABB(
                     result.minX(), result.minY(), result.minZ(),
                     result.maxX() + 1.0, result.maxY() + 1.0, result.maxZ() + 1.0);
             return new TurbineRotorGeometry(
-                    rods, facings, hide, bounds, serverRevision, computeFingerprint(rods, facings));
+                    rods, facings, baked, hide, bounds, serverRevision, computeFingerprint(rods, facings));
         }
         return build(level, result, controller, serverRevision);
+    }
+
+    private static BakedRod[] bakeRods(Level level, long[] rods, byte[] facings) {
+        BakedRod[] out = new BakedRod[rods.length];
+        for (int i = 0; i < rods.length; i++) {
+            BlockPos rodPos = BlockPos.of(rods[i]);
+            Direction axis = Direction.from3DDataValue(i < facings.length ? facings[i] & 0xFF : 0);
+            BlockState rodState = level.getBlockState(rodPos);
+            List<BlockPos> bladePosList = TurbineBladePlacement.collectBladePositions(level, rodPos, axis);
+            BlockPos[] bladePositions = bladePosList.toArray(new BlockPos[0]);
+            BlockState[] bladeStates = new BlockState[bladePositions.length];
+            for (int b = 0; b < bladePositions.length; b++) {
+                bladeStates[b] = level.getBlockState(bladePositions[b]);
+            }
+            int connectorMask = rodState.is(ModBlocks.TURBINE_ROD.get()) && rodState.hasProperty(TurbineRodBlock.FACING)
+                    ? TurbineRodConnectorVisibility.lateralConnectorMask(level, rodPos, axis)
+                    : 0;
+            out[i] = new BakedRod(rodPos, axis, rodState, bladePositions, bladeStates, connectorMask);
+        }
+        return out;
+    }
+
+    private static LongOpenHashSet buildHideSet(BakedRod[] baked) {
+        LongOpenHashSet hide = new LongOpenHashSet();
+        for (BakedRod rod : baked) {
+            hide.add(rod.rodPos().asLong());
+            for (BlockPos bladePos : rod.bladePositions()) {
+                hide.add(bladePos.asLong());
+            }
+        }
+        return hide;
     }
 
     private static boolean cachedRodsMatchWorld(Level level, TurbineValidation.Result result, long[] cached) {
@@ -91,19 +142,6 @@ public record TurbineRotorGeometry(
             }
         }
         return true;
-    }
-
-    private static LongOpenHashSet buildBladeHideSet(Level level, long[] rods, byte[] facings) {
-        LongOpenHashSet hide = new LongOpenHashSet();
-        for (int i = 0; i < rods.length; i++) {
-            hide.add(rods[i]);
-            BlockPos rodPos = BlockPos.of(rods[i]);
-            Direction axis = Direction.from3DDataValue(i < facings.length ? facings[i] & 0xFF : 0);
-            for (BlockPos bladePos : TurbineBladePlacement.collectBladePositions(level, rodPos, axis)) {
-                hide.add(bladePos.asLong());
-            }
-        }
-        return hide;
     }
 
     private static long[] scanRods(Level level, TurbineValidation.Result result) {
