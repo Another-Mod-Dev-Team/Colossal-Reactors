@@ -1,1 +1,6 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"colossal_reactors:item/boron_clump"}}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "colossal_reactors:item/mek_clump"
+  }
+}

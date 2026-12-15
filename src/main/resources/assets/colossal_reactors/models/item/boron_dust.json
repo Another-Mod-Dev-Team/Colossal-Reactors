@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "colossal_reactors:item/boron_dust"
+    "layer0": "colossal_reactors:item/dust_0"
   }
 }

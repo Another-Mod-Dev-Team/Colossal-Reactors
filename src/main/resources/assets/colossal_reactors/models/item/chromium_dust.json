@@ -1,4 +1,6 @@
 {
   "parent": "minecraft:item/generated",
-  "textures": { "layer0": "colossal_reactors:item/chromium_dust" }
+  "textures": {
+    "layer0": "colossal_reactors:item/dust_0"
+  }
 }

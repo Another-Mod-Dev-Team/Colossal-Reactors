@@ -1,6 +1,12 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "colossal_reactors:item/lead_dust"
+    "model": "colossal_reactors:item/lead_dust",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 4014690
+      }
+    ]
   }
 }

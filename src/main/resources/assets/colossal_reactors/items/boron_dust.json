@@ -1,6 +1,12 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "colossal_reactors:item/boron_dust"
+    "model": "colossal_reactors:item/boron_dust",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 3955046
+      }
+    ]
   }
 }

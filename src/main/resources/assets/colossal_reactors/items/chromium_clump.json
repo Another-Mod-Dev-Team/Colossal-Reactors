@@ -1,1 +1,12 @@
-{"model":{"type":"minecraft:model","model":"colossal_reactors:item/chromium_clump"}}
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "colossal_reactors:item/chromium_clump",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 16700659
+      }
+    ]
+  }
+}

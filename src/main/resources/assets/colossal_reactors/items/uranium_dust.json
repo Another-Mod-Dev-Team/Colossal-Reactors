@@ -1,6 +1,12 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "colossal_reactors:item/uranium_dust"
+    "model": "colossal_reactors:item/uranium_dust",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 5884011
+      }
+    ]
   }
 }
