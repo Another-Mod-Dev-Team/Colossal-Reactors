@@ -45,7 +45,7 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
     private static final Identifier TEXTURE =
             Identifier.fromNamespaceAndPath(ColossalReactors.MODID, "textures/gui/resource_port.png");
 
-    private final boolean mekLoaded = MekChemicalHelper.isGasSupportEnabled();
+    private final boolean mekLoaded = MekChemicalHelper.isLoaded();
 
     private Button btnMode;
     private Button btnMedium;

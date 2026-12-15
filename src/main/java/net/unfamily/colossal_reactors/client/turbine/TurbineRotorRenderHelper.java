@@ -19,10 +19,11 @@ import java.util.List;
  */
 public final class TurbineRotorRenderHelper {
 
-    /** LOD: full blades, rods-only (no blades), or skip entirely (handled by caller). */
+    /** LOD: full blades, rods-only (no blades), impostor (subsampled rods, no blades). */
     public enum LodLevel {
         FULL,
-        RODS_ONLY
+        RODS_ONLY,
+        IMPOSTOR
     }
 
     @FunctionalInterface
@@ -81,6 +82,14 @@ public final class TurbineRotorRenderHelper {
         TurbineRodRenderScope.runWithMask(null, rodPos, rodState, rod.connectorMask(),
                 () -> blockRenderer.render(rodState, poseStack, rodPos));
         poseStack.popPose();
+    }
+
+    /** True when this rod index should be drawn for the given LOD (impostor keeps every 4th rod). */
+    public static boolean shouldRenderRodAtLod(LodLevel lod, int rodIndex) {
+        if (lod != LodLevel.IMPOSTOR) {
+            return true;
+        }
+        return (rodIndex & 3) == 0;
     }
 
     /** Live world walk — prefer {@link #renderBakedRodAssembly} in BER submit. */

@@ -391,45 +391,48 @@ public final class TurbineBuilderMetrics {
                 targets[i] = TurbineBladePlacement.effectiveTargetBladeRing(
                         layout, t, growth, col.rx(), col.rz(), List.of(), ringCap);
             }
-            int[] placedPerRod = dryRunBuilderBlades(rw, rd, columns, targets, maxRing);
+            DryRunLayerResult layer = dryRunBuilderBlades(rw, rd, columns, targets, maxRing);
             int maxBladesThisLayer = 0;
-            int layerBlades = 0;
-            for (int i = 0; i < placedPerRod.length; i++) {
-                int bladesPerRod = placedPerRod[i];
-                maxBladesThisLayer = Math.max(maxBladesThisLayer, bladesPerRod);
-                layerBlades += bladesPerRod;
-                if (!requireBalanced || bladesPerRod % 4 == 0) {
-                    validBladeItems += bladesPerRod;
+            for (int i = 0; i < layer.outwardPerRod().length; i++) {
+                int outward = layer.outwardPerRod()[i];
+                maxBladesThisLayer = Math.max(maxBladesThisLayer, outward);
+                // Valid rings use outward-owned blades only (no shared double-count).
+                if (!requireBalanced || outward % 4 == 0) {
+                    validBladeItems += outward;
                 }
             }
             rodBlocks += rodsOnLayer;
-            bladeItems += layerBlades;
+            // Unique physical blade cells on this layer (matches world block count).
+            bladeItems += layer.uniqueBlades();
             layerMaxBladesPerRod.add(maxBladesThisLayer);
         }
 
         return new RodBladeCounts(rodBlocks, bladeItems, validBladeItems, layerMaxBladesPerRod);
     }
 
+    /** Per-layer dry-run: unique blade cells + outward-owned count per rod. */
+    private record DryRunLayerResult(int uniqueBlades, int[] outwardPerRod) {}
+
     /**
-     * Geometric dry-run of ModDecoded {@code bladeLayer(..., builder=2)}:
-     * shared cross-section occupancy, wall-only ring cap, place until each rod hits {@code target*4} or stalls.
-     * Grid values match the site: {@code -1} empty, {@code -2} rod, else owning rod cell index.
-     *
-     * @return blades placed per rod column (same order as {@code columns})
+     * Geometric dry-run aligned with {@link TurbineBuildLogic} blade placement:
+     * shared occupancy grid, interleave one placement per rod per pass (builder tick order across columns),
+     * stop per rod when outward-owned cells reach {@code target*4} or no free slot remains.
+     * Grid: {@code -1} empty, {@code -2} rod, else owning rod cell index.
      */
-    private static int[] dryRunBuilderBlades(
+    private static DryRunLayerResult dryRunBuilderBlades(
             int iw, int id,
             List<TurbineRodControllerLayout.Center> columns,
             int[] targets,
             int maxRing) {
         int n = columns.size();
-        int[] placed = new int[n];
+        int[] outward = new int[n];
         if (n == 0 || iw <= 0 || id <= 0) {
-            return placed;
+            return new DryRunLayerResult(0, outward);
         }
         int[] grid = new int[iw * id];
         java.util.Arrays.fill(grid, -1);
         int[] rodCell = new int[n];
+        int[] want = new int[n];
         for (int i = 0; i < n; i++) {
             TurbineRodControllerLayout.Center c = columns.get(i);
             int cell = c.rx() * id + c.rz();
@@ -437,27 +440,40 @@ public final class TurbineBuilderMetrics {
             if (cell >= 0 && cell < grid.length) {
                 grid[cell] = -2;
             }
+            int target = Math.max(0, Math.min(targets[i], maxRing));
+            want[i] = target * 4;
         }
         // N,S,W,E — ModDecoded DIRS
         final int[][] dirs = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
-        for (int i = 0; i < n; i++) {
-            int target = Math.max(0, Math.min(targets[i], maxRing));
-            if (target <= 0) {
-                continue;
-            }
-            int want = target * 4;
-            int guard = want * 4 + 8;
-            int rod = rodCell[i];
-            while (placed[i] < want && guard-- > 0) {
-                int cell = dryRunClick(grid, iw, id, rod, maxRing, dirs);
-                if (cell < 0) {
-                    break;
+        int totalWant = 0;
+        for (int w : want) {
+            totalWant += w;
+        }
+        int guard = Math.max(8, totalWant * 4 + n * 8);
+        boolean progress;
+        do {
+            progress = false;
+            for (int i = 0; i < n; i++) {
+                if (want[i] <= 0 || outward[i] >= want[i]) {
+                    continue;
                 }
-                grid[cell] = rod;
-                placed[i]++;
+                int cell = dryRunClick(grid, iw, id, rodCell[i], maxRing, dirs);
+                if (cell < 0) {
+                    continue;
+                }
+                grid[cell] = rodCell[i];
+                outward[i]++;
+                progress = true;
+            }
+        } while (progress && guard-- > 0);
+
+        int unique = 0;
+        for (int v : grid) {
+            if (v >= 0) {
+                unique++;
             }
         }
-        return placed;
+        return new DryRunLayerResult(unique, outward);
     }
 
     private static int dryRunClick(int[] grid, int iw, int id, int rod, int maxRing, int[][] dirs) {
@@ -596,7 +612,7 @@ public final class TurbineBuilderMetrics {
             if (grid[c] == -2) {
                 return true;
             }
-            // blade or air — keep scanning
+            // blade (owner >= 0) or air (-1) — keep scanning
         }
         return false;
     }

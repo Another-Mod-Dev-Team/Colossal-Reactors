@@ -418,18 +418,18 @@ public final class TurbineRotorClientRegistry {
     }
 
     public static boolean shouldHideStatic(BlockPos worldPos) {
-        long key = worldPos.asLong();
-        for (ClientEntry entry : ENTRIES.values()) {
-            if (shouldHideStaticBlocks(entry) && entry.activeHiddenPositions.contains(key)) {
-                return true;
-            }
-        }
-        return false;
+        // O(1): global union is maintained by applyHiddenSet / updateEntryHiddenPositions.
+        return HIDDEN_STATIC.contains(worldPos.asLong());
     }
 
-    /** Valid assembled turbine: hide static rod/blade blocks; BER draws the rotor. */
+    /**
+     * Hide static rod/blade blocks only while the rotor is actually spinning (BER draws them).
+     * Formed idle turbines keep world-static meshes — no hide + no BER submit storm.
+     */
     private static boolean shouldHideStaticBlocks(ClientEntry entry) {
-        return entry.hasRenderableGeometry() && entry.visibility == VisibilityState.ACTIVE;
+        return entry.hasRenderableGeometry()
+                && entry.visibility == VisibilityState.ACTIVE
+                && entry.shouldAnimate();
     }
 
     public static boolean shouldAnimate(TurbineControllerBlockEntity controller) {
@@ -440,7 +440,7 @@ public final class TurbineRotorClientRegistry {
     }
 
     /**
-     * BER draws the rotor whenever the turbine is valid/assembled; static blocks are hidden in parallel.
+     * BER draws the rotor only while spinning; formed idle uses static world blocks.
      */
     public static boolean shouldRunBer(TurbineControllerBlockEntity controller) {
         ClientEntry entry = ENTRIES.get(controller.getBlockPos());
@@ -448,6 +448,9 @@ public final class TurbineRotorClientRegistry {
             return false;
         }
         if (entry.visibility != VisibilityState.ACTIVE) {
+            return false;
+        }
+        if (!entry.shouldAnimate()) {
             return false;
         }
         return TurbineRotorVisibility.shouldRenderAssembly(entry.geometry);
@@ -484,18 +487,32 @@ public final class TurbineRotorClientRegistry {
     }
 
     /**
-     * LOD from camera to assembly bounds: full blades nearby, rods-only farther (still spinning).
+     * LOD from camera to assembly bounds: full blades nearby, rods-only mid-range, impostor far
+     * (still spinning). Oversized blade counts force rods-only even when close.
      */
-    public static TurbineRotorRenderHelper.LodLevel resolveLod(AABB bounds, net.minecraft.world.phys.Vec3 camera) {
+    public static TurbineRotorRenderHelper.LodLevel resolveLod(
+            AABB bounds, net.minecraft.world.phys.Vec3 camera, int bakedBladeCount) {
         double cx = (bounds.minX + bounds.maxX) * 0.5;
         double cy = (bounds.minY + bounds.maxY) * 0.5;
         double cz = (bounds.minZ + bounds.maxZ) * 0.5;
         double distSq = camera.distanceToSqr(cx, cy, cz);
         double full = ClientConfig.TURBINE_ROTOR_LOD_FULL_DISTANCE.get();
-        if (distSq <= full * full) {
-            return TurbineRotorRenderHelper.LodLevel.FULL;
+        double impostor = ClientConfig.TURBINE_ROTOR_LOD_IMPOSTOR_DISTANCE.get();
+        if (distSq > impostor * impostor) {
+            return TurbineRotorRenderHelper.LodLevel.IMPOSTOR;
         }
-        return TurbineRotorRenderHelper.LodLevel.RODS_ONLY;
+        if (distSq > full * full) {
+            return TurbineRotorRenderHelper.LodLevel.RODS_ONLY;
+        }
+        if (bakedBladeCount > ClientConfig.TURBINE_ROTOR_MAX_FULL_BLADES.get()) {
+            return TurbineRotorRenderHelper.LodLevel.RODS_ONLY;
+        }
+        return TurbineRotorRenderHelper.LodLevel.FULL;
+    }
+
+    /** @deprecated use {@link #resolveLod(AABB, net.minecraft.world.phys.Vec3, int)} */
+    public static TurbineRotorRenderHelper.LodLevel resolveLod(AABB bounds, net.minecraft.world.phys.Vec3 camera) {
+        return resolveLod(bounds, camera, 0);
     }
 
     public static boolean hasRenderableGeometry(TurbineControllerBlockEntity controller) {
@@ -785,6 +802,9 @@ public final class TurbineRotorClientRegistry {
         HIDDEN_STATIC.addAll(next);
     }
 
+    /** Above this many changed hide cells, dirty one AABB instead of thousands of 1x1 setBlocksDirty. */
+    private static final int HIDDEN_DIFF_BATCH_THRESHOLD = 256;
+
     private static void notifyHiddenDiff(LongOpenHashSet previous, LongOpenHashSet next) {
         Level level = Minecraft.getInstance().level;
         if (level == null) {
@@ -807,6 +827,25 @@ public final class TurbineRotorClientRegistry {
             return;
         }
         LevelRenderer levelRenderer = Minecraft.getInstance().levelRenderer;
+        if (changed.size() > HIDDEN_DIFF_BATCH_THRESHOLD) {
+            int minX = Integer.MAX_VALUE;
+            int minY = Integer.MAX_VALUE;
+            int minZ = Integer.MAX_VALUE;
+            int maxX = Integer.MIN_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            int maxZ = Integer.MIN_VALUE;
+            for (LongIterator iter = changed.longIterator(); iter.hasNext(); ) {
+                BlockPos pos = BlockPos.of(iter.nextLong());
+                minX = Math.min(minX, pos.getX());
+                minY = Math.min(minY, pos.getY());
+                minZ = Math.min(minZ, pos.getZ());
+                maxX = Math.max(maxX, pos.getX());
+                maxY = Math.max(maxY, pos.getY());
+                maxZ = Math.max(maxZ, pos.getZ());
+            }
+            levelRenderer.setBlocksDirty(minX, minY, minZ, maxX, maxY, maxZ);
+            return;
+        }
         for (LongIterator iter = changed.longIterator(); iter.hasNext(); ) {
             BlockPos pos = BlockPos.of(iter.nextLong());
             levelRenderer.setBlocksDirty(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ());

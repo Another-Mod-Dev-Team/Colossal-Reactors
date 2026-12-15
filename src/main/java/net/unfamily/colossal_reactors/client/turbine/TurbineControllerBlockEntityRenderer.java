@@ -19,6 +19,9 @@ import net.minecraft.world.phys.Vec3;
 import net.unfamily.colossal_reactors.ClientConfig;
 import net.unfamily.colossal_reactors.blockentity.TurbineControllerBlockEntity;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
+
 /**
  * Renders spinning turbine rods and blades from baked geometry (MC 26 render pipeline).
  * Submit path does not walk the world for blade collection.
@@ -29,7 +32,8 @@ public class TurbineControllerBlockEntityRenderer
     private static final BlockDisplayContext BLOCK_DISPLAY_CONTEXT = BlockDisplayContext.create();
 
     private final BlockModelResolver blockModelResolver;
-    private final BlockModelRenderState blockModelRenderState = new BlockModelRenderState();
+    /** Reused resolved models per BlockState within/across frames (light applied at submit). */
+    private final Map<BlockState, BlockModelRenderState> modelCache = new IdentityHashMap<>();
 
     public TurbineControllerBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
         this.blockModelResolver = context.blockModelResolver();
@@ -78,7 +82,8 @@ public class TurbineControllerBlockEntityRenderer
         state.renderAssembly = true;
         state.geometry = entry.geometry;
         state.angleDegrees = entry.getAngleDegrees(partialTicks, be.getBlockPos());
-        state.lod = TurbineRotorClientRegistry.resolveLod(entry.geometry.bounds(), cameraPosition);
+        state.lod = TurbineRotorClientRegistry.resolveLod(
+                entry.geometry.bounds(), cameraPosition, entry.geometry.totalBladeCount());
     }
 
     @Override
@@ -96,12 +101,20 @@ public class TurbineControllerBlockEntityRenderer
         TurbineRotorGeometry.BakedRod[] rods = state.geometry.bakedRods();
         TurbineRotorRenderHelper.LodLevel lod = state.lod;
 
-        for (TurbineRotorGeometry.BakedRod rod : rods) {
+        for (int i = 0; i < rods.length; i++) {
+            if (!TurbineRotorRenderHelper.shouldRenderRodAtLod(lod, i)) {
+                continue;
+            }
+            TurbineRotorGeometry.BakedRod rod = rods[i];
+            TurbineRotorRenderHelper.LodLevel rodLod =
+                    lod == TurbineRotorRenderHelper.LodLevel.IMPOSTOR
+                            ? TurbineRotorRenderHelper.LodLevel.RODS_ONLY
+                            : lod;
             TurbineRotorRenderHelper.renderBakedRodAssembly(
                     ctrl,
                     rod,
                     angleRad,
-                    lod,
+                    rodLod,
                     poseStack,
                     (blockState, stack, lightAt) -> submitBlockModel(
                             blockState, stack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY));
@@ -114,11 +127,16 @@ public class TurbineControllerBlockEntityRenderer
             SubmitNodeCollector submitNodeCollector,
             int light,
             int overlay) {
-        blockModelResolver.update(blockModelRenderState, state, BLOCK_DISPLAY_CONTEXT);
-        if (blockModelRenderState.isEmpty()) {
+        BlockModelRenderState cached = modelCache.get(state);
+        if (cached == null) {
+            cached = new BlockModelRenderState();
+            blockModelResolver.update(cached, state, BLOCK_DISPLAY_CONTEXT);
+            modelCache.put(state, cached);
+        }
+        if (cached.isEmpty()) {
             return;
         }
-        blockModelRenderState.submit(poseStack, submitNodeCollector, light, overlay, 0);
+        cached.submit(poseStack, submitNodeCollector, light, overlay, 0);
     }
 
     @Override
