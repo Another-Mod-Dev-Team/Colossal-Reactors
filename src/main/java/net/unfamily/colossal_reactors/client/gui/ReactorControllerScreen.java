@@ -109,21 +109,25 @@ public class ReactorControllerScreen extends AbstractContainerScreen<ReactorCont
         }
 
         int stateId = menu.getControllerStateId();
-        boolean effectivelyOff = (stateId == 2 && menu.hasRedstonePort() && !menu.isRedstoneGateSatisfied());
+        // 0=OFF, 1=VALIDATING, 2=ON, 3=IDLE
+        boolean idleOrGated = stateId == 3
+                || (stateId == 2 && menu.hasRedstonePort() && !menu.isRedstoneGateSatisfied());
         Component statusKey = switch (stateId) {
             case 0 -> Component.translatable("gui.colossal_reactors.reactor_controller.status.off");
             case 1 -> Component.translatable("gui.colossal_reactors.reactor_controller.status.validating");
-            default -> effectivelyOff
-                    ? Component.translatable("gui.colossal_reactors.reactor_controller.status.off")
+            case 3 -> Component.translatable("gui.colossal_reactors.reactor_controller.status.idle");
+            default -> idleOrGated
+                    ? Component.translatable("gui.colossal_reactors.reactor_controller.status.idle")
                     : Component.translatable("gui.colossal_reactors.reactor_controller.status.on");
         };
-        Component trailing = !menu.hasRedstonePort()
-                ? Component.literal(" ").append(Component.translatable("gui.colossal_reactors.reactor_controller.status.requires_redstone_port"))
+        Component trailing = idleOrGated && menu.hasRedstonePort()
+                ? Component.literal(" ").append(Component.translatable(
+                        "gui.colossal_reactors.reactor_controller.status.gated_by_redstone"))
                 : null;
         ReactorPanelText.drawStatusLine(guiGraphics, font, PANEL_X, y, statusKey, trailing);
         y += LINE_HEIGHT;
 
-        boolean reactorRunning = (stateId == 2 && !effectivelyOff);
+        boolean reactorRunning = stateId == 2 && !idleOrGated;
         long energyPerTick = reactorRunning ? menu.getEnergyPerTickLong() : 0L;
         int waterPerTick = reactorRunning ? menu.getWaterPerTick() : 0;
         int steamPerTick = reactorRunning ? menu.getSteamPerTick() : 0;

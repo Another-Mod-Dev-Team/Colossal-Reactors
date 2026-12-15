@@ -3,14 +3,18 @@
     "facing=north,visual=off": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 0 },
     "facing=north,visual=validating": { "model": "colossal_reactors:block/turbine/turbine_controller_boot", "y": 0 },
     "facing=north,visual=on": { "model": "colossal_reactors:block/turbine/turbine_controller_on", "y": 0 },
+    "facing=north,visual=idle": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 0 },
     "facing=south,visual=off": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 180 },
     "facing=south,visual=validating": { "model": "colossal_reactors:block/turbine/turbine_controller_boot", "y": 180 },
     "facing=south,visual=on": { "model": "colossal_reactors:block/turbine/turbine_controller_on", "y": 180 },
+    "facing=south,visual=idle": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 180 },
     "facing=east,visual=off": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 90 },
     "facing=east,visual=validating": { "model": "colossal_reactors:block/turbine/turbine_controller_boot", "y": 90 },
     "facing=east,visual=on": { "model": "colossal_reactors:block/turbine/turbine_controller_on", "y": 90 },
+    "facing=east,visual=idle": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 90 },
     "facing=west,visual=off": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 270 },
     "facing=west,visual=validating": { "model": "colossal_reactors:block/turbine/turbine_controller_boot", "y": 270 },
-    "facing=west,visual=on": { "model": "colossal_reactors:block/turbine/turbine_controller_on", "y": 270 }
+    "facing=west,visual=on": { "model": "colossal_reactors:block/turbine/turbine_controller_on", "y": 270 },
+    "facing=west,visual=idle": { "model": "colossal_reactors:block/turbine/turbine_controller", "y": 270 }
   }
 }

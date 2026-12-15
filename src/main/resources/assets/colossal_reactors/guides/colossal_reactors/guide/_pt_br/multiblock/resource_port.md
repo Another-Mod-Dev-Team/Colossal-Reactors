@@ -82,6 +82,8 @@ Depende do **modo**; passe o mouse no botão para ver o filtro atual:
 | **Líquido** | Clique para permitir ou bloquear fluidos por esta porta. |
 | **Gás** | Clique para permitir ou bloquear gases do Mekanism por esta porta. |
 
+**Gás requer Mekanism.** Sem ele, o meio Gás fica **desativado** e a dica diz que o modo gás precisa do Mekanism (sem “clique para mudar”).
+
 ### Tanques e descarte
 
 | Controle | Dica |

@@ -166,17 +166,24 @@ public class ReactorControllerBlock extends BaseEntityBlock {
             ReactorValidation.Result result = ReactorValidation.validate(level, startPos, back);
             controllerBe.setCachedResult(result);
             controllerBe.rebuildPartCaches(level, result);
-            ControllerState next = result.valid() ? ControllerState.ON : ControllerState.OFF;
+            ControllerState next;
+            if (!result.valid()) {
+                next = ControllerState.OFF;
+            } else if (isRedstoneGateSatisfied(level, controllerBe, result)) {
+                next = ControllerState.ON;
+            } else {
+                next = ControllerState.IDLE;
+            }
             level.setBlock(pos, state.setValue(STATE, next), Block.UPDATE_NEIGHBORS | Block.UPDATE_CLIENTS);
             controllerBe.setChanged();
             controllerBe.notifyValidationResult();
-            if (next == ControllerState.ON) {
+            if (next.isFormed()) {
                 level.scheduleTick(pos, this, 1);
             }
             return;
         }
 
-        if (current == ControllerState.ON) {
+        if (current.isFormed()) {
             ReactorValidation.Result result = controllerBe.getCachedResult();
             boolean revalidate = (level.getGameTime() % Config.REACTOR_VALIDATION_INTERVAL_TICKS.get()) == 0;
             if (revalidate) {
@@ -193,14 +200,19 @@ public class ReactorControllerBlock extends BaseEntityBlock {
                 controllerBe.setChanged();
             }
             if (result != null && result.valid()) {
-                // Always allow filling/visuals even when "off" by redstone gate.
+                boolean gateOpen = isRedstoneGateSatisfied(level, controllerBe, result);
+                ControllerState desired = gateOpen ? ControllerState.ON : ControllerState.IDLE;
+                if (current != desired) {
+                    level.setBlock(pos, state.setValue(STATE, desired), Block.UPDATE_NEIGHBORS | Block.UPDATE_CLIENTS);
+                    state = level.getBlockState(pos);
+                }
+                // Always allow filling/visuals even when redstone-gated idle.
                 ReactorFiller.tickFill(level, controllerBe);
                 ReactorSimulation.flushResourcePorts(level, controllerBe);
                 if (ClientConfig.shouldUpdateReactorRodFillVisuals()) {
                     controllerBe.tickRodVisuals(level);
                 }
-                // Production/consumption only when redstone gate is satisfied.
-                if (isRedstoneGateSatisfied(level, controllerBe, result)) {
+                if (gateOpen) {
                     ReactorSimulation.tick(level, controllerBe);
                 }
             }
@@ -228,7 +240,7 @@ public class ReactorControllerBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         net.unfamily.colossal_reactors.util.BlockCraftOwner.claimOnUse(be, player);
-        if (state.getValue(STATE) == ControllerState.ON) {
+        if (state.getValue(STATE).isFormed()) {
             if (player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.openMenu(be, pos);
             }

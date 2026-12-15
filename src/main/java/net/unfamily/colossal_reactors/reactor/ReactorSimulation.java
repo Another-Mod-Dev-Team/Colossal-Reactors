@@ -256,9 +256,12 @@ public final class ReactorSimulation {
         if (rods.isEmpty()) return;
 
         int rodCount = rods.size();
-        double effectiveRodCount = controller.getCachedEffectiveRodCount();
-        if (effectiveRodCount <= 1e-9) {
-            effectiveRodCount = computeEffectiveRodCount(level, rods);
+        double effectiveRodCountEnergy = controller.getCachedEffectiveRodCountEnergy();
+        double effectiveRodCountFuel = controller.getCachedEffectiveRodCountFuel();
+        if (effectiveRodCountEnergy <= 1e-9 || effectiveRodCountFuel <= 1e-9) {
+            double[] eff = computeEffectiveRodCounts(level, rods);
+            if (effectiveRodCountEnergy <= 1e-9) effectiveRodCountEnergy = eff[0];
+            if (effectiveRodCountFuel <= 1e-9) effectiveRodCountFuel = eff[1];
         }
         double totalFuelUnits = controller.getTotalFuelUnits();
         if (totalFuelUnits <= 0) return;
@@ -286,16 +289,16 @@ public final class ReactorSimulation {
         int countNon = heatSink.countNon();
         double sumEnergyAdj = heatSink.sumEnergyAdj();
 
-        double energyRodFactor = rodEnergyScaling(effectiveRodCount);
+        double energyRodFactor = rodEnergyScaling(effectiveRodCountEnergy);
 
         // Consumption: empirical curve; divisor exponent fades with size so big reactors tend toward linear (less curve advantage). Fade reduced to 40% so curve keeps 60% of strength at large size.
         double decayRods = Math.max(0.0, Config.CONSUMPTION_CURVE_DECAY_RODS.get());
-        double curveStrength = (decayRods <= 0) ? 1.0 : decayRods / (effectiveRodCount + decayRods);
+        double curveStrength = (decayRods <= 0) ? 1.0 : decayRods / (effectiveRodCountFuel + decayRods);
         double curveStrengthAdjusted = 0.4 + 0.50 * curveStrength; // decay effect reduced by 50%
-        double consumptionScale = Config.CONSUMPTION_SCALE.get() / Math.pow(effectiveRodCount + 1, 0.5 * curveStrengthAdjusted);
+        double consumptionScale = Config.CONSUMPTION_SCALE.get() / Math.pow(effectiveRodCountFuel + 1, 0.5 * curveStrengthAdjusted);
         double mbDivisor = (coolantDef != null && coolantDef.mbMultiplier() > 0) ? coolantDef.mbMultiplier() : 1.0;
         double consumptionDivisor = Math.max(0.1, Config.HEAT_SINK_CONSUMPTION_DIVISOR.get());
-        double fuelRodFactor = rodFuelScaling(effectiveRodCount);
+        double fuelRodFactor = rodFuelScaling(effectiveRodCountFuel);
         double fuelConsumptionRate = baseFuelUnitsPerTick * consumptionMult * fuelEfficiency * fuelRodFactor * consumptionScale / mbDivisor / heatSinkFuelMult / consumptionDivisor;
         if (countAdj + countNon > 0) {
             fuelConsumptionRate *= Math.max(0.1, Config.HEAT_SINK_FUEL_UNITS_MULTIPLIER.get());
@@ -304,7 +307,7 @@ public final class ReactorSimulation {
 
         // RF with coolant cells (adjacency-only): only coolant blocks adjacent to rods contribute.
         double rfProduced;
-        if (countAdj + countNon > 0 && effectiveRodCount > 0) {
+        if (countAdj + countNon > 0 && effectiveRodCountEnergy > 0) {
             double adjEnergyAvg = (countAdj > 0) ? (sumEnergyAdj / (double) countAdj) : 1.0;
             double adjCoverage = Math.min(1.0, (double) countAdj / Math.max(1.0, (double) rodCount));
             double heatSinkRfFactor = adjEnergyAvg * adjCoverage;
@@ -474,8 +477,8 @@ public final class ReactorSimulation {
         if (rodPositions == null || rodPositions.length == 0) {
             return 0L;
         }
-        double effectiveRodCount = controller.getCachedEffectiveRodCount();
-        if (effectiveRodCount <= 1e-9) {
+        double effectiveRodCountEnergy = controller.getCachedEffectiveRodCountEnergy();
+        if (effectiveRodCountEnergy <= 1e-9) {
             return 0L;
         }
         double[] base = computeEffectiveBaseFromControllerFuel(controller);
@@ -487,7 +490,7 @@ public final class ReactorSimulation {
         HeatSinkLoader.HeatSinkModifiersResult heatSink = (staticHeatSink != null)
                 ? computeHeatSinkModifiersFromStaticCache(level, staticHeatSink, rodPositions.length, coolantFluidFromPorts)
                 : new HeatSinkLoader.HeatSinkModifiersResult(1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0);
-        double rfProduced = computeRfProducedDouble(level, controller, result, rodPositions.length, effectiveRodCount,
+        double rfProduced = computeRfProducedDouble(level, controller, result, rodPositions.length, effectiveRodCountEnergy,
                 base[0], Config.PRODUCTION_MULTIPLIER.get(), 1.0 - Config.RF_EFFICIENCY_LOSS.get(), rfMultiplier,
                 coolantFluidFromPorts, heatSink);
         return doubleToPositiveLongRf(rfProduced);
@@ -831,17 +834,20 @@ public final class ReactorSimulation {
     }
 
     /**
-     * Effective rod count for production/consumption: each rod contributes less when it has horizontal
+     * Effective rod counts for energy / fuel: each rod contributes less when it has horizontal
      * neighbors that are another rod or a border block (casing, glass, ports). Only horizontal (same Y) is checked.
+     * @return {@code [energyEffective, fuelEffective]}
      */
-    private static double computeEffectiveRodCount(ServerLevel level, List<ReactorRodBlockEntity> rods) {
-        if (rods.isEmpty()) return 0;
+    private static double[] computeEffectiveRodCounts(ServerLevel level, List<ReactorRodBlockEntity> rods) {
+        if (rods.isEmpty()) return new double[]{0, 0};
         Set<BlockPos> rodPositions = new HashSet<>();
         for (ReactorRodBlockEntity rod : rods) {
             rodPositions.add(rod.getBlockPos());
         }
-        double penalty = Config.ROD_ADJACENCY_PENALTY.get();
-        double effective = 0;
+        double energyPenalty = Config.ROD_ADJACENCY_ENERGY_PENALTY.get();
+        double fuelPenalty = Config.ROD_ADJACENCY_FUEL_PENALTY.get();
+        double effectiveEnergy = 0;
+        double effectiveFuel = 0;
         for (ReactorRodBlockEntity rod : rods) {
             BlockPos pos = rod.getBlockPos();
             int adjacentCount = 0;
@@ -851,10 +857,10 @@ public final class ReactorSimulation {
                     adjacentCount++;
                 }
             }
-            double mult = Math.max(0.0, 1.0 - penalty * adjacentCount);
-            effective += mult;
+            effectiveEnergy += Math.max(0.0, 1.0 - energyPenalty * adjacentCount);
+            effectiveFuel += Math.max(0.0, 1.0 - fuelPenalty * adjacentCount);
         }
-        return effective;
+        return new double[]{effectiveEnergy, effectiveFuel};
     }
 
     /** Coolant definition from INSERT ports (fluid in tank). Prefers water when present. */
@@ -1110,10 +1116,12 @@ public final class ReactorSimulation {
         }
         int coolantBlockCount = countAdj + countNon;
 
-        // Match runtime computeEffectiveRodCount(): horizontal neighbors are rods OR shell blocks.
+        // Match runtime computeEffectiveRodCounts(): horizontal neighbors are rods OR shell blocks.
         // In simulation we have no world blocks, so shell adjacency is derived from interior boundaries.
-        double effectiveRodCount = 0;
-        double penalty = Config.ROD_ADJACENCY_PENALTY.get();
+        double effectiveRodCountEnergy = 0;
+        double effectiveRodCountFuel = 0;
+        double energyPenalty = Config.ROD_ADJACENCY_ENERGY_PENALTY.get();
+        double fuelPenalty = Config.ROD_ADJACENCY_FUEL_PENALTY.get();
         for (int rx = 0; rx < rw; rx++) {
             for (int ry = 0; ry < rh; ry++) {
                 for (int rz = 0; rz < rd; rz++) {
@@ -1149,7 +1157,8 @@ public final class ReactorSimulation {
                         adjacentCount++; // shell block
                     }
 
-                    effectiveRodCount += Math.max(0.0, 1.0 - penalty * adjacentCount);
+                    effectiveRodCountEnergy += Math.max(0.0, 1.0 - energyPenalty * adjacentCount);
+                    effectiveRodCountFuel += Math.max(0.0, 1.0 - fuelPenalty * adjacentCount);
                 }
             }
         }
@@ -1187,13 +1196,13 @@ public final class ReactorSimulation {
         double fuelEfficiency = Config.FUEL_EFFICIENCY_LOSS.get();
         double productionMult = Config.PRODUCTION_MULTIPLIER.get();
         double consumptionMult = Config.CONSUMPTION_MULTIPLIER.get();
-        double energyRodFactor = rodEnergyScaling(effectiveRodCount);
+        double energyRodFactor = rodEnergyScaling(effectiveRodCountEnergy);
         double decayRods = Math.max(0.0, Config.CONSUMPTION_CURVE_DECAY_RODS.get());
-        double curveStrength = (decayRods <= 0) ? 1.0 : decayRods / (effectiveRodCount + decayRods);
+        double curveStrength = (decayRods <= 0) ? 1.0 : decayRods / (effectiveRodCountFuel + decayRods);
         double curveStrengthAdjusted = 0.4 + 0.50 * curveStrength;
-        double consumptionScale = Config.CONSUMPTION_SCALE.get() / Math.pow(effectiveRodCount + 1, 0.5 * curveStrengthAdjusted);
+        double consumptionScale = Config.CONSUMPTION_SCALE.get() / Math.pow(effectiveRodCountFuel + 1, 0.5 * curveStrengthAdjusted);
         double consumptionDivisor = Math.max(0.1, Config.HEAT_SINK_CONSUMPTION_DIVISOR.get());
-        double fuelRodFactor = rodFuelScaling(effectiveRodCount);
+        double fuelRodFactor = rodFuelScaling(effectiveRodCountFuel);
         double fuelConsumptionRate = baseFuelUnitsPerTick * consumptionMult * fuelEfficiency * fuelRodFactor * consumptionScale / mbMultiplier / heatSinkFuelMult / consumptionDivisor;
         if (countAdj + countNon > 0) {
             fuelConsumptionRate *= Math.max(0.1, Config.HEAT_SINK_FUEL_UNITS_MULTIPLIER.get());
@@ -1201,7 +1210,7 @@ public final class ReactorSimulation {
         fuelConsumptionRate = Math.max(fuelConsumptionRate, Config.MIN_FUEL_UNITS_PER_TICK.get());
 
         double rfProduced;
-        if (countAdj + countNon > 0 && effectiveRodCount > 0) {
+        if (countAdj + countNon > 0 && effectiveRodCountEnergy > 0) {
             double adjEnergyAvg = (countAdj > 0) ? (sumEnergyAdj / (double) countAdj) : 1.0;
             double adjCoverage = Math.min(1.0, (double) countAdj / Math.max(1.0, (double) rodCount));
             double heatSinkRfFactor = adjEnergyAvg * adjCoverage;

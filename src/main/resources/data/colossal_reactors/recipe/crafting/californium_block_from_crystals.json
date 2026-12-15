@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "III",
+    "III"
+  ],
+  "key": {
+    "I": "colossal_reactors:californium_crystals"
+  },
+  "result": {
+    "id": "colossal_reactors:californium_block",
+    "count": 1
+  }
+}

@@ -46,7 +46,7 @@ public record TurbineControllerRefreshPayload(BlockPos pos) implements CustomPac
             if (!state.hasProperty(TurbineControllerBlock.VISUAL)) {
                 return;
             }
-            if (state.getValue(TurbineControllerBlock.VISUAL) != TurbineVisualState.ON) {
+            if (!state.getValue(TurbineControllerBlock.VISUAL).isFormed()) {
                 return;
             }
             level.setBlock(packet.pos(), state.setValue(TurbineControllerBlock.VISUAL, TurbineVisualState.VALIDATING),

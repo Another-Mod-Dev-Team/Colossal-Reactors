@@ -27,7 +27,7 @@ Novo em multiblocos? Comece com [Primeiros passos](colossal_reactors:multiblock/
 
 ## Parando sem quebrar o multibloco
 
-Use uma [Porta de Redstone do Reator](redstone_port.md) se quiser que redstone externa **segure** ou **pare** a operação enquanto a casca permanece formada. **Sem** uma porta de redstone, o reator funciona sempre que estiver válido e **LIGADO** (sem portão de redstone).
+Use uma [Porta de Redstone do Reator](redstone_port.md) se quiser que redstone externa **segure** ou **pare** a operação enquanto a casca permanece formada. Com o portão fechado o controlador fica **IDLE** (formado, sem produzir) — o clique direito ainda abre a GUI. **Sem** uma porta de redstone, o reator funciona sempre que estiver válido e **LIGADO** (sem portão de redstone).
 
 Se leituras de **estabilidade** estiverem habilitadas no seu pacote, elas aparecem aqui — veja [Instabilidade do reator](reactor_instability.md).
 
@@ -37,7 +37,7 @@ Se leituras de **estabilidade** estiverem habilitadas no seu pacote, elas aparec
 |-------|---|
 | Porta de energia presente e cabeada? | RF precisa de uma [Porta de Energia](power_ports.md) com algo aceitando energia do **lado de fora**. |
 | Modo só-RF? | Buffer de refrigerante vazio = nenhum fluido necessário; o modo água/vapor precisa de refrigerante + caminho de extração. |
-| Porta de redstone? | O reator pode ficar **DESLIGADO** até que o modo + sinal da porta permitam funcionar. |
+| Porta de redstone? | O status pode mostrar **IDLE** / *aguardando redstone* até o modo + sinal permitirem funcionar. |
 | Resíduo acumulando? | Adicione uma [Porta de Recursos](resource_port.md) **EXTRAIR** ou esvazie o resíduo manualmente. |
 
 As dicas e a linha de status nesta tela explicam o estado atual.

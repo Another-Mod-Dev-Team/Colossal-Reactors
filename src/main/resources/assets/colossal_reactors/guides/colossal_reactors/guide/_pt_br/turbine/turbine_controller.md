@@ -38,6 +38,6 @@ Novo em multiblocos? Comece com [Primeiros passos](colossal_reactors:turbine/get
 
 ## Parando sem quebrar blocos
 
-Uma [Porta de Redstone da Turbina](turbine_redstone_port.md) pode desligar a turbina por redstone externa mantendo a estrutura intacta — mesmo papel da [Porta de Redstone do Reator](../multiblock/redstone_port.md).
+Uma [Porta de Redstone da Turbina](turbine_redstone_port.md) pode desligar a turbina por redstone externa mantendo a estrutura intacta — mesmo papel da [Porta de Redstone do Reator](../multiblock/redstone_port.md). Com o portão fechado o controlador fica **IDLE** (modelo desligado, a GUI ainda abre); sem porta de redstone não há portão.
 
 O que você vê no controlador depende do seu **layout de hélices** e dos **blocos de bobina**; ajuste-os dentro da turbina, não apenas nesta tela.

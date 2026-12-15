@@ -211,7 +211,7 @@ public final class HeatSinkLoader {
         defaults.add(new HeatSinkDefinition(
                 List.of("#c:storage_blocks/graphite", "#minecraft:ice"),
                 List.of(),
-                2.5, -5.0, 2.5, true));
+                2.5, 0.4, 2.5, true));
         return defaults;
     }
 

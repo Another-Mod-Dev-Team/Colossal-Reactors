@@ -26,6 +26,8 @@
     "colossal_reactors:boron_block",
     "colossal_reactors:raw_boron_block",
     "colossal_reactors:graphite_block",
+    "colossal_reactors:californium_block",
+    "colossal_reactors:red_cake_block",
     "colossal_reactors:azurite_block",
     "colossal_reactors:tough_alloy_block",
     "colossal_reactors:chromium_ore",

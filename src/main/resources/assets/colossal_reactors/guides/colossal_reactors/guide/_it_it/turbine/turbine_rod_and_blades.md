@@ -67,3 +67,14 @@ Il [Turbine Builder](turbine_builder.md) può posizionare rod, blade e rod contr
 - **Custom / None** — guscio (e coil per Custom) senza contenuto rotore.
 
 Posizionare le blade a mano con l’item segue lo stesso ordine di anelli del builder.
+
+## Blade fisiche vs logiche
+
+Contano due metriche diverse:
+
+| Conteggio | Significato | Uso |
+|-----------|-------------|-----|
+| **Fisiche** | Blocchi blade unici nel mondo | Materiali builder, progresso piazzamento, GUI “da costruire” |
+| **Logiche** | Conteggio per rod incluso le blade **condivise** tra rod vicine | Efficienza / throughput vapore a runtime |
+
+Le blade condivise tra rod sono intenzionali: il totale logico può essere **più alto** del conteggio fisico. Non è un doppio conteggio da “correggere”—il builder stima e piazza solo blade **fisiche**.

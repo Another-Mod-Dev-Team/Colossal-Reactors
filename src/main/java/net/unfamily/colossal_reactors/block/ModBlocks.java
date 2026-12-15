@@ -200,6 +200,14 @@ public class ModBlocks {
             Block::new,
             p -> p.sound(SoundType.STONE).strength(5.0f, 6.0f).requiresCorrectToolForDrops());
 
+    public static final DeferredBlock<Block> CALIFORNIUM_BLOCK = BLOCKS.registerBlock("californium_block",
+            Block::new,
+            p -> p.sound(SoundType.METAL).strength(5.0f, 6.0f).requiresCorrectToolForDrops());
+
+    public static final DeferredBlock<Block> RED_CAKE_BLOCK = BLOCKS.registerBlock("red_cake_block",
+            Block::new,
+            p -> p.sound(SoundType.STONE).strength(5.0f, 6.0f).requiresCorrectToolForDrops());
+
     public static final DeferredBlock<Block> AZURITE_BLOCK = BLOCKS.registerBlock("azurite_block",
             Block::new,
             p -> p.sound(SoundType.METAL).strength(5.0f, 6.0f).requiresCorrectToolForDrops());

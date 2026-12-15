@@ -70,6 +70,8 @@ public class ModCreativeModeTabs {
                                 output.accept(ModItems.BORON_BLOCK.get());
                                 output.accept(ModItems.RAW_BORON_BLOCK.get());
                                 output.accept(ModItems.GRAPHITE_BLOCK.get());
+                                output.accept(ModItems.CALIFORNIUM_BLOCK.get());
+                                output.accept(ModItems.RED_CAKE_BLOCK.get());
                                 output.accept(ModItems.AZURITE_BLOCK.get());
                                 output.accept(ModItems.TOUGH_ALLOY_BLOCK.get());
                                 output.accept(ModItems.CHROMIUM_BLOCK.get());

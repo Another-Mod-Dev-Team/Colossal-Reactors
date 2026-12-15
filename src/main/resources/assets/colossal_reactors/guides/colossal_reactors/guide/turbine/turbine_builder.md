@@ -39,4 +39,4 @@ The builder does **not** place the exterior **Turbine Controller** or ports—ad
 
 ## Simulation panel
 
-Shows expected **RF/t** and **steam**, coil and blade bonuses (including the −5% when any rod column lacks a controller), and a **material list**. Website seeds are included in the simulation when the design is valid. Button names can vary by version; read the tooltips on screen while you work.
+Shows expected **RF/t** and **steam**, coil and blade bonuses (including the −5% when any rod column lacks a controller), and a **material list**. Blade item counts are **physical** unique blades (not the higher logical/shared total used at runtime)—see [Rods and blades](turbine_rod_and_blades.md). Website seeds are included in the simulation when the design is valid. Button names can vary by version; read the tooltips on screen while you work.

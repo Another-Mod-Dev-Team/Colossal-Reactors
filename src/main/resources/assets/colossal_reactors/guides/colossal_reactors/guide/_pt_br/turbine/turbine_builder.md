@@ -39,4 +39,4 @@ O construtor **não** coloca o **Controlador da Turbina** externo nem as portas 
 
 ## Painel de simulação
 
-Mostra a **RF/t** e o **vapor** esperados, os bônus de bobina e hélice (incluindo o −5% quando alguma coluna de barras fica sem controlador) e uma **lista de materiais**. As sementes do Site são incluídas na simulação quando o design é válido. Os nomes dos botões podem variar por versão; leia as dicas na tela enquanto trabalha.
+Mostra a **RF/t** e o **vapor** esperados, os bônus de bobina e hélice (incluindo o −5% quando alguma coluna de barras fica sem controlador) e uma **lista de materiais**. As contagens de hélices são hélices **físicas** únicas (não o total lógico/compartilhado maior usado em runtime) — veja [Barras e hélices](turbine_rod_and_blades.md). As sementes do Site são incluídas na simulação quando o design é válido. Os nomes dos botões podem variar por versão; leia as dicas na tela enquanto trabalha.

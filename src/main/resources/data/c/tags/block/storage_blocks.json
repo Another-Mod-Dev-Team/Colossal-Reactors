@@ -8,6 +8,8 @@
     "#c:storage_blocks/boron",
     "#c:storage_blocks/raw_boron",
     "#c:storage_blocks/graphite",
+    "#c:storage_blocks/californium",
+    "#c:storage_blocks/red_cake",
     "#c:storage_blocks/azurite",
     "#c:storage_blocks/tough_alloy",
     "#c:storage_blocks/chromium",

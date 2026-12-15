@@ -90,6 +90,8 @@ public class ModItems {
     public static final DeferredItem<BlockItem> BORON_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.BORON_BLOCK);
     public static final DeferredItem<BlockItem> RAW_BORON_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.RAW_BORON_BLOCK);
     public static final DeferredItem<BlockItem> GRAPHITE_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.GRAPHITE_BLOCK);
+    public static final DeferredItem<BlockItem> CALIFORNIUM_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.CALIFORNIUM_BLOCK);
+    public static final DeferredItem<BlockItem> RED_CAKE_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.RED_CAKE_BLOCK);
     public static final DeferredItem<BlockItem> AZURITE_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.AZURITE_BLOCK);
     public static final DeferredItem<BlockItem> TOUGH_ALLOY_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.TOUGH_ALLOY_BLOCK);
     public static final DeferredItem<BlockItem> CHROMIUM_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.CHROMIUM_BLOCK);

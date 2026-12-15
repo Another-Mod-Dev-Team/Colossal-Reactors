@@ -192,7 +192,7 @@ public final class MultiblockPortScaling {
             return new ReactorDemandEstimate(0, 0, 0, 0, 0L);
         }
 
-        double effectiveRodCount = controller.getCachedEffectiveRodCount();
+        double effectiveRodCount = controller.getCachedEffectiveRodCountFuel();
         if (effectiveRodCount <= 1e-9) {
             effectiveRodCount = Math.max(1.0, rodCount);
         }

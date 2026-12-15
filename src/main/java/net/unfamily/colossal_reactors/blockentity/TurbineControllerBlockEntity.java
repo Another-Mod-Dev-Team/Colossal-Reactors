@@ -436,13 +436,14 @@ public class TurbineControllerBlockEntity extends BlockEntity
         BlockState state = getBlockState();
         boolean turbineOn = state.is(ModBlocks.TURBINE_CONTROLLER.get())
                 && state.getValue(TurbineControllerBlock.VISUAL) == TurbineVisualState.ON;
-        if (!statsChanged && !turbineOn) {
+        // Sync only when runtime fields change (client interpolates rotor from last RotorLoad).
+        if (!statsChanged) {
             return;
         }
-        syncRuntimeOnly = turbineOn;
         setChanged();
         if (turbineOn) {
             // Flag stays set until getUpdatePacket consumes it — sendBlockUpdated only queues.
+            syncRuntimeOnly = true;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -912,7 +913,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
         if (!state.is(ModBlocks.TURBINE_CONTROLLER.get())) {
             return;
         }
-        if (state.getValue(TurbineControllerBlock.VISUAL) == TurbineVisualState.ON && !getCachedResult().valid()) {
+        if (state.getValue(TurbineControllerBlock.VISUAL).isFormed() && !getCachedResult().valid()) {
             level.scheduleTick(worldPosition, state.getBlock(), 1);
         }
     }

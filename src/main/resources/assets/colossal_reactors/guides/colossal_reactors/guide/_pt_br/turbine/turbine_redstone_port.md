@@ -20,6 +20,6 @@ A **Porta de Redstone da Turbina** liga o estado da turbina à **redstone** (por
 
 - **Clique com o botão direito** para escolher como o estado da turbina afeta a redstone. As dicas em cada botão explicam o modo.
 
-- Use-a para **parar ou pausar** a turbina de fora sem quebrar o multibloco — mesma ideia da [Porta de Redstone do Reator](../multiblock/redstone_port.md).
+- Use-a para **parar ou pausar** a turbina de fora sem quebrar o multibloco — mesma ideia da [Porta de Redstone do Reator](../multiblock/redstone_port.md). Com o portão fechado o controlador fica **IDLE** (formado, sem produzir) até o sinal permitir funcionar.
 
 - Coloque-a de modo que pó, comparadores ou máquinas do **lado de fora** da casca consigam alcançá-la.

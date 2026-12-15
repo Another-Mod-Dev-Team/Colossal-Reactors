@@ -36,6 +36,8 @@ Il **Rod Controller** sta sullo **strato superiore del guscio** dove vuoi una **
 
 - Le **Reactor Rod** contengono item di combustibile. Posizionale dove il progetto lo consente; adiacenza e layout cambiano **uscita RF** e **consumo combustibile** nelle letture del controller.
 
+- **Adiacenza rod** (ogni vicino orizzontale che è un’altra rod **o** il guscio): circa **−20% energia** e **−15% consumo combustibile** per lato (default pack; configurabile). Distanziare le rod alza l’RF ma brucia anche più combustibile.
+
 - Inserisci ed estrai combustibile tramite il **Reactor Controller** o automazione che punta agli slot fuel (vedi la pagina del controller).
 
 ## Heat sink (passivi)
@@ -44,7 +46,13 @@ Gli **heat sink** sono componenti termici **passivi** **dentro** il volume d’a
 
 Cambiano **uscita RF** e **consumo combustibile** in base a come riempi le celle interne vicino alle rod. Le letture **termiche / di instabilità** che dipendono da essi compaiono **solo** quando il pack abilita l’**instabilità del reattore**; altrimenti non c’è una meccanica di “temperatura” separata legata agli heat sink.
 
+I blocchi di storage di **grafite** e il **ghiaccio** tagliano forte il consumo (moltiplicatore fuel **2,5**) e scalano l’energia nella stessa proporzione (**energy = 1 / fuel → 0,4** di default)—**non** distruggono l’RF. Il surriscaldamento (con instabilità attiva) segue ancora il moltiplicatore fuel.
+
 **Non** vengono consumati come il circuito refrigerante attivo.
+
+## Blocchi di storage (combustibili)
+
+**Californio** e **Torta rossa** hanno anche **blocchi di storage** (craft 9 item ↔ 1 blocco). La torta rossa resta un combustibile solido di alto livello; il blocco serve per stoccaggio compatto e tag (`c:storage_blocks/...`).
 
 ## Refrigerante (attivo)
 

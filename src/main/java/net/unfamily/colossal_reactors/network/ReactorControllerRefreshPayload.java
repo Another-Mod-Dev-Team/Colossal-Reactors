@@ -40,7 +40,7 @@ public record ReactorControllerRefreshPayload(BlockPos pos) implements CustomPac
             if (!(be instanceof ReactorControllerBlockEntity controller)) return;
             BlockState state = level.getBlockState(packet.pos());
             if (!state.hasProperty(ReactorControllerBlock.STATE)) return;
-            if (state.getValue(ReactorControllerBlock.STATE) != ControllerState.ON) return;
+            if (!state.getValue(ReactorControllerBlock.STATE).isFormed()) return;
             level.setBlock(packet.pos(), state.setValue(ReactorControllerBlock.STATE, ControllerState.VALIDATING),
                     net.minecraft.world.level.block.Block.UPDATE_NEIGHBORS | net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
             controller.setChanged();

@@ -36,6 +36,8 @@ The **Rod Controller** sits on the **top shell layer** of the box where you want
 
 - **Reactor Rods** hold fuel items. Place them where your design allows; adjacency and layout change **RF output** and **fuel consumption** in the controller readouts.
 
+- **Rod adjacency** (each horizontal neighbor that is another rod **or** the shell): about **−20% energy** and **−15% fuel use** per side (pack defaults; configurable). Spacing rods apart raises RF but also burns more fuel.
+
 - Insert and extract fuel through the **Reactor Controller** or automation that targets fuel slots (see the controller page).
 
 ## Heat sinks (passive)
@@ -44,7 +46,13 @@ The **Rod Controller** sits on the **top shell layer** of the box where you want
 
 They change **RF output** and **fuel consumption** based on how you fill interior cells next to rods. **Thermal / instability** readouts that depend on them appear **only** when the pack enables **reactor instability**; otherwise there is no separate “temperature” mechanic tied to heat sinks.
 
+**Graphite** storage blocks and **ice** cut fuel use strongly (fuel multiplier **2.5**) and scale energy by the same proportion (**energy = 1 / fuel → 0.4** by default)—they do **not** destroy RF. Overheating (when instability is on) still follows the fuel multiplier.
+
 They are **not** consumed like the active coolant circuit.
+
+## Storage blocks (fuels)
+
+**Californium** and **Red Cake** also have **storage blocks** (craft 9 items ↔ 1 block). Red Cake remains a high-tier solid fuel; the block is for compact storage and tagging (`c:storage_blocks/...`).
 
 ## Coolant (active)
 

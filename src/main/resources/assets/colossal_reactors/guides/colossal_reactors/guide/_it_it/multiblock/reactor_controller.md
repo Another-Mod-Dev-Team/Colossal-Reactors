@@ -27,7 +27,7 @@ Nuovo ai multiblocco? Inizia da [Per iniziare](colossal_reactors:multiblock/gett
 
 ## Fermare senza smontare il multiblocco
 
-Usa una [Reactor Redstone Port](redstone_port.md) se vuoi che la redstone esterna **trattenga** o **fermi** il funzionamento mentre il guscio resta formato. **Senza** redstone port, il reattore gira quando è valido e **ON** (nessun gate redstone).
+Usa una [Reactor Redstone Port](redstone_port.md) se vuoi che la redstone esterna **trattenga** o **fermi** il funzionamento mentre il guscio resta formato. Con il gate chiuso il controller è **IDLE** (formato, non produce)—il click destro apre ancora la GUI. **Senza** redstone port, il reattore gira quando è valido e **ON** (nessun gate redstone).
 
 Se le letture di **stabilità** sono abilitate per il tuo pack, compaiono qui — vedi [Instabilità del reattore](reactor_instability.md).
 
@@ -37,7 +37,7 @@ Se le letture di **stabilità** sono abilitate per il tuo pack, compaiono qui �
 |-------|---|
 | Power port presente e cablata? | L’RF richiede una [Power Port](power_ports.md) con qualcosa che accetta energia all’**esterno**. |
 | Modalità solo RF? | Buffer refrigerante vuoto = nessun fluido richiesto; modalità acqua/vapore serve refrigerante + percorso extract. |
-| Redstone port? | Il reattore può restare **OFF** finché modalità + segnale della porta non consentono la corsa. |
+| Redstone port? | Lo stato può mostrare **IDLE** / *in attesa di redstone* finché modalità + segnale non consentono la corsa. |
 | Scorie accumulano? | Aggiungi una [Resource Port](resource_port.md) in **EXTRACT** o svuota le scorie a mano. |
 
 I tooltip e la riga di stato sullo schermo spiegano lo stato corrente.

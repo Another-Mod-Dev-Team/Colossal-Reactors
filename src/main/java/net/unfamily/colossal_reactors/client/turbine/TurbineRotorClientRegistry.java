@@ -199,7 +199,7 @@ public final class TurbineRotorClientRegistry {
         BlockPos pos = controller.getBlockPos();
         BlockState ctrlState = level.getBlockState(pos);
         if (!ctrlState.is(ModBlocks.TURBINE_CONTROLLER.get())
-                || ctrlState.getValue(TurbineControllerBlock.VISUAL) != TurbineVisualState.ON) {
+                || !ctrlState.getValue(TurbineControllerBlock.VISUAL).isFormed()) {
             removeEntry(pos);
             rebuildHiddenSet();
             return;
@@ -410,7 +410,7 @@ public final class TurbineRotorClientRegistry {
         } else {
             LAST_VISUAL.putIfAbsent(pos, visual);
         }
-        if (visual != TurbineVisualState.ON) {
+        if (!visual.isFormed()) {
             return;
         }
         ClientEntry entry = ENTRIES.get(pos);
@@ -505,7 +505,8 @@ public final class TurbineRotorClientRegistry {
             TurbineVisualState current) {
         BlockPos pos = controller.getBlockPos();
         LAST_VISUAL.put(pos, current);
-        if (current != TurbineVisualState.ON) {
+        // IDLE is formed-but-gated: keep rotor geometry; only tear down when unformed/OFF.
+        if (!current.isFormed()) {
             resetAllCaches(controller);
             return;
         }
@@ -588,7 +589,7 @@ public final class TurbineRotorClientRegistry {
                     }
                     BlockState ctrlState = level.getBlockState(controller.getBlockPos());
                     if (!ctrlState.is(ModBlocks.TURBINE_CONTROLLER.get())
-                            || ctrlState.getValue(TurbineControllerBlock.VISUAL) != TurbineVisualState.ON) {
+                            || !ctrlState.getValue(TurbineControllerBlock.VISUAL).isFormed()) {
                         continue;
                     }
                     TurbineValidation.Result result = controller.getCachedResult();
@@ -673,8 +674,9 @@ public final class TurbineRotorClientRegistry {
     private static void updateVisualState(TurbineControllerBlockEntity controller, Level level) {
         BlockState ctrlState = level.getBlockState(controller.getBlockPos());
         ClientEntry entry = ENTRIES.computeIfAbsent(controller.getBlockPos(), p -> new ClientEntry());
+        // Formed (ON or IDLE): keep geometry/hide; rotation still requires VISUAL==ON in computeRotationFactor.
         entry.visualOn = ctrlState.is(ModBlocks.TURBINE_CONTROLLER.get())
-                && ctrlState.getValue(TurbineControllerBlock.VISUAL) == TurbineVisualState.ON;
+                && ctrlState.getValue(TurbineControllerBlock.VISUAL).isFormed();
     }
 
     private static void updateVisibility(ClientEntry entry) {
@@ -706,7 +708,7 @@ public final class TurbineRotorClientRegistry {
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be instanceof TurbineControllerBlockEntity controller) {
                         BlockState state = level.getBlockState(controller.getBlockPos());
-                        if (state.getValue(TurbineControllerBlock.VISUAL) == TurbineVisualState.ON) {
+                        if (state.getValue(TurbineControllerBlock.VISUAL).isFormed()) {
                             ensureAssemblyState(controller);
                         }
                     }

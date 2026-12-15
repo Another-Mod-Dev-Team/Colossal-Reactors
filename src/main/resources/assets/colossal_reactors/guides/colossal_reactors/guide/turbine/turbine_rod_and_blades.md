@@ -67,3 +67,14 @@ The [Turbine Builder](turbine_builder.md) can place rods, blades, and rod contro
 - **Custom / None** — shell (and coils for Custom) without rotor contents.
 
 Hand-placing blades with the item follows the same ring order as the builder.
+
+## Physical vs logical blades
+
+Two different counts matter:
+
+| Count | Meaning | Used for |
+|-------|---------|----------|
+| **Physical** | Unique blade blocks in the world | Builder materials, placement progress, GUI “to build” |
+| **Logical** | Per-rod count including **shared** blades between neighboring rods | Runtime efficiency / steam throughput |
+
+Shared blades between rods are intentional: the logical total can be **higher** than the physical block count. That is not double-counting to “fix”—the builder estimates and places **physical** blades only.

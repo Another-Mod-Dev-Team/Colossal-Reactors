@@ -121,11 +121,18 @@ public class TurbineControllerBlock extends BaseEntityBlock {
         if (current == TurbineVisualState.VALIDATING) {
             TurbineValidation.Result result = TurbineValidation.validateWithRodAlignment(level, startPos, into, -1);
             controllerBe.setCachedResult(result);
-            TurbineVisualState next = result.valid() ? TurbineVisualState.ON : TurbineVisualState.OFF;
+            TurbineVisualState next;
+            if (!result.valid()) {
+                next = TurbineVisualState.OFF;
+            } else if (isRedstoneGateSatisfied(level, controllerBe, result)) {
+                next = TurbineVisualState.ON;
+            } else {
+                next = TurbineVisualState.IDLE;
+            }
             level.setBlock(pos, state.setValue(VISUAL, next), Block.UPDATE_NEIGHBORS | Block.UPDATE_CLIENTS);
             controllerBe.setChanged();
             controllerBe.notifyValidationResult();
-            if (next == TurbineVisualState.ON) {
+            if (next.isFormed()) {
                 controllerBe.rebuildPartCaches(level, result);
                 controllerBe.tickSimulation(level);
                 level.scheduleTick(pos, this, 1);
@@ -133,7 +140,7 @@ public class TurbineControllerBlock extends BaseEntityBlock {
             return;
         }
 
-        if (current == TurbineVisualState.ON) {
+        if (current.isFormed()) {
             TurbineValidation.Result result = controllerBe.getCachedResult();
             boolean revalidate = (level.getGameTime() % Config.TURBINE_VALIDATION_INTERVAL_TICKS.get()) == 0;
             if (revalidate || !result.valid()) {
@@ -150,6 +157,11 @@ public class TurbineControllerBlock extends BaseEntityBlock {
                 controllerBe.setChanged();
             }
             if (result.valid()) {
+                boolean gateOpen = isRedstoneGateSatisfied(level, controllerBe, result);
+                TurbineVisualState desired = gateOpen ? TurbineVisualState.ON : TurbineVisualState.IDLE;
+                if (current != desired) {
+                    level.setBlock(pos, state.setValue(VISUAL, desired), Block.UPDATE_NEIGHBORS | Block.UPDATE_CLIENTS);
+                }
                 controllerBe.tickSimulation(level);
             }
             level.scheduleTick(pos, this, 1);
@@ -173,7 +185,7 @@ public class TurbineControllerBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         net.unfamily.colossal_reactors.util.BlockCraftOwner.claimOnUse(controllerBe, player);
-        if (state.getValue(VISUAL) == TurbineVisualState.ON) {
+        if (state.getValue(VISUAL).isFormed()) {
             ServerLevel serverLevel = (ServerLevel) level;
             Direction into = state.getValue(FACING).getOpposite();
             if (!controllerBe.getCachedResult().valid()) {
@@ -264,7 +276,7 @@ public class TurbineControllerBlock extends BaseEntityBlock {
                     }
                     BlockState ctrl = serverLevel.getBlockState(controller.getBlockPos());
                     if (!ctrl.is(ModBlocks.TURBINE_CONTROLLER.get())
-                            || ctrl.getValue(VISUAL) != TurbineVisualState.ON) {
+                            || !ctrl.getValue(VISUAL).isFormed()) {
                         continue;
                     }
                     Direction into = ctrl.getValue(FACING).getOpposite();
@@ -305,7 +317,7 @@ public class TurbineControllerBlock extends BaseEntityBlock {
                     }
                     BlockState ctrl = serverLevel.getBlockState(controller.getBlockPos());
                     if (!ctrl.is(ModBlocks.TURBINE_CONTROLLER.get())
-                            || ctrl.getValue(VISUAL) != TurbineVisualState.ON) {
+                            || !ctrl.getValue(VISUAL).isFormed()) {
                         continue;
                     }
                     for (long portLong : controller.getCachedRedstonePortPositions()) {

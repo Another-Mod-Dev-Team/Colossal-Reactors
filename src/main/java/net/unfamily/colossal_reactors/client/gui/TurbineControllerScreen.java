@@ -112,24 +112,27 @@ public class TurbineControllerScreen extends AbstractContainerScreen<TurbineCont
         }
 
         int visualId = menu.getVisualStateId();
-        boolean effectivelyOff = visualId == TurbineVisualState.ON.ordinal()
+        // 0=OFF, 1=VALIDATING, 2=ON, 3=IDLE
+        boolean idleOrGated = visualId == TurbineVisualState.IDLE.ordinal()
+                || (visualId == TurbineVisualState.ON.ordinal()
                 && menu.hasRedstonePort()
-                && !menu.isRedstoneGateSatisfied();
+                && !menu.isRedstoneGateSatisfied());
         Component statusKey = switch (visualId) {
             case 0 -> Component.translatable("gui.colossal_reactors.reactor_controller.status.off");
             case 1 -> Component.translatable("gui.colossal_reactors.reactor_controller.status.validating");
-            default -> effectivelyOff
-                    ? Component.translatable("gui.colossal_reactors.reactor_controller.status.off")
+            case 3 -> Component.translatable("gui.colossal_reactors.turbine_controller.status.idle");
+            default -> idleOrGated
+                    ? Component.translatable("gui.colossal_reactors.turbine_controller.status.idle")
                     : Component.translatable("gui.colossal_reactors.reactor_controller.status.on");
         };
-        Component trailing = !menu.hasRedstonePort()
+        Component trailing = idleOrGated && menu.hasRedstonePort()
                 ? Component.literal(" ").append(Component.translatable(
-                "gui.colossal_reactors.turbine_controller.status.requires_redstone_port"))
+                        "gui.colossal_reactors.turbine_controller.status.gated_by_redstone"))
                 : null;
         ReactorPanelText.drawStatusLine(guiGraphics, font, PANEL_X, y, statusKey, trailing);
         y += LINE_HEIGHT;
 
-        boolean turbineRunning = visualId == TurbineVisualState.ON.ordinal() && !effectivelyOff;
+        boolean turbineRunning = visualId == TurbineVisualState.ON.ordinal() && !idleOrGated;
         long rfPerTick = turbineRunning ? menu.getRfPerTick() : 0L;
         int steamPerTick = turbineRunning ? menu.getSteamPerTick() : 0;
         double bladeEff = turbineRunning ? menu.getBladeEff() : 0.0;

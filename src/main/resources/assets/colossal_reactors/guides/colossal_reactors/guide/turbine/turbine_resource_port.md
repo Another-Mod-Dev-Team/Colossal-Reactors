@@ -50,6 +50,8 @@ The turbine port uses the same screen layout as the reactor port, but **no Solid
 | **Liquid** | Click to allow or block fluids through this port. |
 | **Gas** | Click to allow or block Mekanism gases through this port. |
 
+Turbine ports cycle **Liquid ↔ Gas** only. **Gas requires Mekanism**—without it the medium button stays **disabled** and shows that Gas needs Mekanism (you stay on Liquid).
+
 ### Tanks and dump
 
 | Control | Tooltip |

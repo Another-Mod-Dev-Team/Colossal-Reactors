@@ -38,6 +38,6 @@ Nuovo ai multiblocco? Inizia da [Per iniziare](colossal_reactors:turbine/getting
 
 ## Fermare senza rompere blocchi
 
-Una [Turbine Redstone Port](turbine_redstone_port.md) può spegnere la turbina dalla redstone esterna lasciando la struttura intatta—stesso ruolo di una [Reactor Redstone Port](../multiblock/redstone_port.md).
+Una [Turbine Redstone Port](turbine_redstone_port.md) può spegnere la turbina dalla redstone esterna lasciando la struttura intatta—stesso ruolo di una [Reactor Redstone Port](../multiblock/redstone_port.md). Con il gate chiuso il controller è **IDLE** (modello spento, la GUI si apre ancora); senza redstone port non c’è gate.
 
 Ciò che vedi sul controller dipende dal **layout blade** e dai **blocchi coil**; regola quelli dentro la turbina, non solo su questo schermo.

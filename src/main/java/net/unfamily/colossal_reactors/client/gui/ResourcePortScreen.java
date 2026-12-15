@@ -57,6 +57,7 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
     private PortMode lastMode;
     private PortFilter lastFilter;
     private PortMedium lastMedium;
+    private boolean lastGasUnavailable;
 
     public ResourcePortScreen(ResourcePortMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, ResourcePortGuiLayout.GUI_WIDTH, ResourcePortGuiLayout.GUI_HEIGHT);
@@ -225,12 +226,17 @@ public class ResourcePortScreen extends AbstractContainerScreen<ResourcePortMenu
             btnMode.setTooltip(Tooltip.create(Component.translatable(modeTooltipKey(mode))));
         }
 
-        if (lastMedium != medium) {
+        // Without Mekanism, Gas is unavailable: disable when the next medium would be Gas.
+        boolean gasUnavailable = !mekLoaded && (menu.isTurbinePort() || medium == PortMedium.LIQUID);
+        if (lastMedium != medium || lastGasUnavailable != gasUnavailable) {
             lastMedium = medium;
+            lastGasUnavailable = gasUnavailable;
             applyMediumLabel(btnMedium, mediumLabel(medium), mediumColor(medium));
-            btnMedium.setTooltip(Tooltip.create(Component.translatable(mediumTooltipKey(medium))));
+            btnMedium.setTooltip(Tooltip.create(Component.translatable(
+                    gasUnavailable ? "gui.colossal_reactors.resource_port.medium.gas_requires_mekanism"
+                            : mediumTooltipKey(medium))));
         }
-        btnMedium.active = mekLoaded || !menu.isTurbinePort();
+        btnMedium.active = !gasUnavailable;
 
         if (btnFilter != null && (lastFilter != filter || lastMode != mode)) {
             lastFilter = filter;
