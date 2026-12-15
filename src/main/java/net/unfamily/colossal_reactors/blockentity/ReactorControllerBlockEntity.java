@@ -66,7 +66,8 @@ public class ReactorControllerBlockEntity extends BlockEntity
      * Cached reactor-wide computations that previously scanned the whole interior each tick.
      * Rebuilt on validate/revalidate together with part caches.
      */
-    private double cachedEffectiveRodCount = 0.0;
+    private double cachedEffectiveRodCountEnergy = 0.0;
+    private double cachedEffectiveRodCountFuel = 0.0;
     @Nullable
     private HeatSinkStaticCache cachedHeatSinkStaticCache;
 
@@ -145,7 +146,14 @@ public class ReactorControllerBlockEntity extends BlockEntity
     public long[] getCachedPowerPortPositions() { return cachedPowerPortPositions; }
     public long[] getCachedResourcePortPositions() { return cachedResourcePortPositions; }
     public long[] getCachedRedstonePortPositions() { return cachedRedstonePortPositions; }
-    public double getCachedEffectiveRodCount() { return cachedEffectiveRodCount; }
+    /** Effective rods for energy production (adjacency energy penalty). */
+    public double getCachedEffectiveRodCountEnergy() { return cachedEffectiveRodCountEnergy; }
+
+    /** Effective rods for fuel consumption (adjacency fuel penalty). */
+    public double getCachedEffectiveRodCountFuel() { return cachedEffectiveRodCountFuel; }
+
+    /** @deprecated Prefer {@link #getCachedEffectiveRodCountEnergy()} / {@link #getCachedEffectiveRodCountFuel()}. */
+    public double getCachedEffectiveRodCount() { return cachedEffectiveRodCountEnergy; }
     @Nullable
     public HeatSinkStaticCache getCachedHeatSinkStaticCache() { return cachedHeatSinkStaticCache; }
 
@@ -528,7 +536,8 @@ public class ReactorControllerBlockEntity extends BlockEntity
             cachedPowerPortPositions = new long[0];
             cachedResourcePortPositions = new long[0];
             cachedRedstonePortPositions = new long[0];
-            cachedEffectiveRodCount = 0.0;
+            cachedEffectiveRodCountEnergy = 0.0;
+            cachedEffectiveRodCountFuel = 0.0;
             cachedHeatSinkStaticCache = null;
             cachedRodFillLevel = 0;
             cachedRodInsideTintRgb = ReactorRodBlockEntity.DEFAULT_INSIDE_TINT_RGB;
@@ -580,11 +589,15 @@ public class ReactorControllerBlockEntity extends BlockEntity
     }
 
     private void rebuildSimulationCaches(ServerLevel level, ReactorValidation.Result result, long[] rodPositions) {
+        // Precompute sets for fast adjacency checks
         LongOpenHashSet rodSet = new LongOpenHashSet(Math.max(16, rodPositions.length * 2));
         for (long p : rodPositions) rodSet.add(p);
 
-        double penalty = Config.ROD_ADJACENCY_PENALTY.get();
-        double effective = 0.0;
+        // Effective rod counts: separate energy vs fuel penalties by horizontal adjacency to rod or shell
+        double energyPenalty = Config.ROD_ADJACENCY_ENERGY_PENALTY.get();
+        double fuelPenalty = Config.ROD_ADJACENCY_FUEL_PENALTY.get();
+        double effectiveEnergy = 0.0;
+        double effectiveFuel = 0.0;
         for (long p : rodPositions) {
             BlockPos pos = BlockPos.of(p);
             int adjacentCount = 0;
@@ -595,9 +608,11 @@ public class ReactorControllerBlockEntity extends BlockEntity
                     adjacentCount++;
                 }
             }
-            effective += Math.max(0.0, 1.0 - penalty * adjacentCount);
+            effectiveEnergy += Math.max(0.0, 1.0 - energyPenalty * adjacentCount);
+            effectiveFuel += Math.max(0.0, 1.0 - fuelPenalty * adjacentCount);
         }
-        cachedEffectiveRodCount = effective;
+        cachedEffectiveRodCountEnergy = effectiveEnergy;
+        cachedEffectiveRodCountFuel = effectiveFuel;
 
         int minX = result.minX(), minY = result.minY(), minZ = result.minZ();
         int maxX = result.maxX(), maxY = result.maxY(), maxZ = result.maxZ();
@@ -658,7 +673,8 @@ public class ReactorControllerBlockEntity extends BlockEntity
         cachedPowerPortPositions = new long[0];
         cachedResourcePortPositions = new long[0];
         cachedRedstonePortPositions = new long[0];
-        cachedEffectiveRodCount = 0.0;
+        cachedEffectiveRodCountEnergy = 0.0;
+        cachedEffectiveRodCountFuel = 0.0;
         cachedHeatSinkStaticCache = null;
         cachedRodFillLevel = 0;
         cachedRodInsideTintRgb = ReactorRodBlockEntity.DEFAULT_INSIDE_TINT_RGB;

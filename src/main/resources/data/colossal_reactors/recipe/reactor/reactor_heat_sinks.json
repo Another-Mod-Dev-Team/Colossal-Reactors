@@ -59,8 +59,8 @@
     },
     {
       "valid_blocks": ["#c:storage_blocks/graphite", "#minecraft:ice"],
-      "fuel": 2.0,
-      "energy": -5.0,
+      "fuel": 2.5,
+      "energy": 0.4,
       "overheating": 2.5
     },
     {

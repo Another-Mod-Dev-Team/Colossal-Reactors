@@ -27,7 +27,7 @@ New to multiblocks? Start with [Getting started](colossal_reactors:multiblock/ge
 
 ## Stopping without breaking the multiblock
 
-Use a [Reactor Redstone Port](redstone_port.md) if you want external redstone to **hold off** or **stop** operation while the shell stays formed. **Without** a redstone port, the reactor runs whenever it is valid and **ON** (no redstone gate).
+Use a [Reactor Redstone Port](redstone_port.md) if you want external redstone to **hold off** or **stop** operation while the shell stays formed. When the gate is closed the controller is **IDLE** (formed, not producing)—right-click still opens the GUI. **Without** a redstone port, the reactor runs whenever it is valid and **ON** (no redstone gate).
 
 If **stability** readouts are enabled for your pack, they appear here — see [Reactor instability](reactor_instability.md).
 
@@ -37,7 +37,7 @@ If **stability** readouts are enabled for your pack, they appear here — see [R
 |-------|---|
 | Power port present and cabled? | RF needs a [Power Port](power_ports.md) with something accepting energy on the **outside**. |
 | RF-only mode? | Empty coolant buffer = no fluid required; water/steam mode needs coolant + extract path. |
-| Redstone port? | Reactor may stay **OFF** until the port’s mode + signal allow run. |
+| Redstone port? | Status may show **IDLE** / *waiting for redstone* until the port’s mode + signal allow run. |
 | Waste backing up? | Add an **EXTRACT** [Resource Port](resource_port.md) or empty waste manually. |
 
 Tooltips and the status line on this screen explain the current state.

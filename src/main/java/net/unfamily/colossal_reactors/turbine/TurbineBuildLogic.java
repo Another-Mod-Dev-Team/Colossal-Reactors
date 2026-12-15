@@ -526,7 +526,8 @@ public final class TurbineBuildLogic {
             return false;
         }
         int targetBlades = targetRing * 4;
-        int onRod = TurbineBladePlacement.totalBladesOnRod(level, rodPos, axis);
+        // Physical outward blades only — shared opposite-facing blades must not stop placement early.
+        int onRod = TurbineBladePlacement.totalOutwardBladesOnRod(level, rodPos, axis);
         if (onRod >= targetBlades) {
             return false;
         }
@@ -1066,7 +1067,7 @@ public final class TurbineBuildLogic {
                         continue;
                     }
                     Direction axis = rodState.getValue(TurbineRodBlock.FACING);
-                    count += TurbineBladePlacement.totalBladesOnRod(level, rodPos, axis);
+                    count += TurbineBladePlacement.totalOutwardBladesOnRod(level, rodPos, axis);
                 }
             }
         }

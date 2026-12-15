@@ -82,6 +82,8 @@ Dipende dalla **modalità**; passa sul pulsante per il filtro corrente:
 | **Liquid** | Click to allow or block fluids through this port. |
 | **Gas** | Click to allow or block Mekanism gases through this port. |
 
+**Il Gas richiede Mekanism.** Senza di esso, il medium Gas resta **disabilitato** e il tooltip indica che serve Mekanism (niente “clic per cambiare”).
+
 ### Serbatoi e dump
 
 | Controllo | Tooltip |

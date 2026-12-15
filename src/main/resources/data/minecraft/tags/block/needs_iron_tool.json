@@ -34,6 +34,8 @@
     "colossal_reactors:chromium_block",
     "colossal_reactors:chromium_raw_block",
     "colossal_reactors:stainless_steel_block",
+    "colossal_reactors:californium_block",
+    "colossal_reactors:red_cake_block",
     "#colossal_reactors:turbine_blocks",
     "#colossal_reactors:reactor_blocks",
     "colossal_reactors:turbine_rod",

@@ -247,6 +247,16 @@ public class ModBlocks {
                     .sound(SoundType.METAL)
                     .strength(5.0f, 6.0f)
                     .requiresCorrectToolForDrops()));
+    public static final DeferredBlock<Block> CALIFORNIUM_BLOCK = BLOCKS.register("californium_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .sound(SoundType.METAL)
+                    .strength(5.0f, 6.0f)
+                    .requiresCorrectToolForDrops()));
+    public static final DeferredBlock<Block> RED_CAKE_BLOCK = BLOCKS.register("red_cake_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .sound(SoundType.STONE)
+                    .strength(5.0f, 6.0f)
+                    .requiresCorrectToolForDrops()));
 
     static {
         for (ResourceLocation coilId : HeatingCoilRegistry.getBuiltinCoilIds()) {

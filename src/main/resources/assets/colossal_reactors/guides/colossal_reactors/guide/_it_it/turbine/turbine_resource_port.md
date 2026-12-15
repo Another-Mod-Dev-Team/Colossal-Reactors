@@ -50,6 +50,8 @@ La porta turbina usa lo stesso layout schermo della porta reattore, ma **senza r
 | **Liquid** | Click to allow or block fluids through this port. |
 | **Gas** | Click to allow or block Mekanism gases through this port. |
 
+Le porte turbina ciclano solo **Liquid ↔ Gas**. **Il Gas richiede Mekanism**—senza di esso il pulsante medium resta **disabilitato** e indica che serve Mekanism (resti su Liquid).
+
 ### Serbatoi e dump
 
 | Controllo | Tooltip |

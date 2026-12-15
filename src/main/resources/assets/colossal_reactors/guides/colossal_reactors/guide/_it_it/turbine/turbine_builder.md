@@ -39,4 +39,4 @@ Il builder **non** posiziona il **Turbine Controller** esterno né le porte—ag
 
 ## Pannello simulazione
 
-Mostra **RF/t** e **vapore** attesi, bonus coil e blade (incluso il −5% se qualche colonna rod non ha controller) e un **elenco materiali**. I seed Website entrano nella simulazione quando il design è valido. I nomi dei pulsanti possono variare; leggi i tooltip a schermo.
+Mostra **RF/t** e **vapore** attesi, bonus coil e blade (incluso il −5% se qualche colonna rod non ha controller) e un **elenco materiali**. I conteggi blade sono blade **fisiche** uniche (non il totale logico/condiviso più alto usato a runtime)—vedi [Rod e blade](turbine_rod_and_blades.md). I seed Website entrano nella simulazione quando il design è valido. I nomi dei pulsanti possono variare; leggi i tooltip a schermo.

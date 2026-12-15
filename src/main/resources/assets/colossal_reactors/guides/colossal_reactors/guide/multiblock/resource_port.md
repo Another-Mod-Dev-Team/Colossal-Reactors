@@ -82,6 +82,8 @@ Depends on **mode**; hover the button for the current filter:
 | **Liquid** | Click to allow or block fluids through this port. |
 | **Gas** | Click to allow or block Mekanism gases through this port. |
 
+**Gas requires Mekanism.** Without it, the Gas medium stays **disabled** and the tooltip says gas mode needs Mekanism (no “click to switch”).
+
 ### Tanks and dump
 
 | Control | Tooltip |

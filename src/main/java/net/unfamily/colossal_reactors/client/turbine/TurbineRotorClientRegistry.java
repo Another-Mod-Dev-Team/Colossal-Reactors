@@ -58,6 +58,8 @@ public final class TurbineRotorClientRegistry {
         boolean wasSpinning;
         VisibilityState visibility = VisibilityState.INACTIVE;
         int structureCheckCooldown;
+        /** True after {@link #ensureGloballyRenderedOnce} registered this BE for offscreen BER. */
+        boolean globallyRegistered;
         /** Positions hidden for static rod/blade bake while this turbine is animating (per-controller). */
         final LongOpenHashSet activeHiddenPositions = new LongOpenHashSet();
 
@@ -199,7 +201,7 @@ public final class TurbineRotorClientRegistry {
         BlockPos pos = controller.getBlockPos();
         BlockState ctrlState = level.getBlockState(pos);
         if (!ctrlState.is(ModBlocks.TURBINE_CONTROLLER.get())
-                || ctrlState.getValue(TurbineControllerBlock.VISUAL) != TurbineVisualState.ON) {
+                || !ctrlState.getValue(TurbineControllerBlock.VISUAL).isFormed()) {
             removeEntry(pos);
             rebuildHiddenSet();
             return;
@@ -239,6 +241,7 @@ public final class TurbineRotorClientRegistry {
         }
         entry.geometry = geometry;
         entry.appliedStructureRevision = revision;
+        entry.globallyRegistered = false;
         updateVisibility(entry);
         updateEntryHiddenPositions(entry);
         markAssemblyRenderDirty(controller);
@@ -410,7 +413,7 @@ public final class TurbineRotorClientRegistry {
         } else {
             LAST_VISUAL.putIfAbsent(pos, visual);
         }
-        if (visual != TurbineVisualState.ON) {
+        if (!visual.isFormed()) {
             return;
         }
         ClientEntry entry = ENTRIES.get(pos);
@@ -454,6 +457,49 @@ public final class TurbineRotorClientRegistry {
         return TurbineRotorVisibility.shouldRenderAssembly(entry.geometry);
     }
 
+    /** @deprecated use {@link #ensureGloballyRenderedOnce} */
+    public static void ensureGloballyRendered(TurbineControllerBlockEntity controller) {
+        ensureGloballyRenderedOnce(controller);
+    }
+
+    /**
+     * Large assemblies need global BER registration when offscreen render is on.
+     * Registers at most once per client entry (cleared on remove).
+     * On 1.21.1 we use setBlockEntity to re-trigger the renderer dispatch for offscreen BER.
+     */
+    public static void ensureGloballyRenderedOnce(TurbineControllerBlockEntity controller) {
+        if (!ClientConfig.TURBINE_ROTOR_ROTATION_ENABLED.get()
+                || !ClientConfig.TURBINE_ROTOR_RENDER_OFFSCREEN.get()) {
+            return;
+        }
+        ClientEntry entry = ENTRIES.get(controller.getBlockPos());
+        if (entry == null || entry.globallyRegistered) {
+            return;
+        }
+        Level level = controller.getLevel();
+        if (!(level instanceof net.minecraft.client.multiplayer.ClientLevel clientLevel)) {
+            return;
+        }
+        // 1.21.1: re-set the block entity to ensure the client level re-registers the renderer.
+        clientLevel.setBlockEntity(controller);
+        entry.globallyRegistered = true;
+    }
+
+    /**
+     * LOD from camera to assembly bounds: full blades nearby, rods-only farther (still spinning).
+     */
+    public static TurbineRotorRenderHelper.LodLevel resolveLod(AABB bounds, net.minecraft.world.phys.Vec3 camera) {
+        double cx = (bounds.minX + bounds.maxX) * 0.5;
+        double cy = (bounds.minY + bounds.maxY) * 0.5;
+        double cz = (bounds.minZ + bounds.maxZ) * 0.5;
+        double distSq = camera.distanceToSqr(cx, cy, cz);
+        double full = ClientConfig.TURBINE_ROTOR_LOD_FULL_DISTANCE.get();
+        if (distSq <= full * full) {
+            return TurbineRotorRenderHelper.LodLevel.FULL;
+        }
+        return TurbineRotorRenderHelper.LodLevel.RODS_ONLY;
+    }
+
     public static boolean hasRenderableGeometry(TurbineControllerBlockEntity controller) {
         ClientEntry entry = ENTRIES.get(controller.getBlockPos());
         return entry != null && entry.hasRenderableGeometry();
@@ -486,7 +532,8 @@ public final class TurbineRotorClientRegistry {
             TurbineVisualState current) {
         BlockPos pos = controller.getBlockPos();
         LAST_VISUAL.put(pos, current);
-        if (current != TurbineVisualState.ON) {
+        // IDLE is formed-but-gated: keep rotor geometry; only tear down when unformed/OFF.
+        if (!current.isFormed()) {
             resetAllCaches(controller);
             return;
         }
@@ -569,7 +616,7 @@ public final class TurbineRotorClientRegistry {
                     }
                     BlockState ctrlState = level.getBlockState(controller.getBlockPos());
                     if (!ctrlState.is(ModBlocks.TURBINE_CONTROLLER.get())
-                            || ctrlState.getValue(TurbineControllerBlock.VISUAL) != TurbineVisualState.ON) {
+                            || !ctrlState.getValue(TurbineControllerBlock.VISUAL).isFormed()) {
                         continue;
                     }
                     TurbineValidation.Result result = controller.getCachedResult();
@@ -654,8 +701,9 @@ public final class TurbineRotorClientRegistry {
     private static void updateVisualState(TurbineControllerBlockEntity controller, Level level) {
         BlockState ctrlState = level.getBlockState(controller.getBlockPos());
         ClientEntry entry = ENTRIES.computeIfAbsent(controller.getBlockPos(), p -> new ClientEntry());
+        // Formed (ON or IDLE): keep geometry/hide; rotation still requires VISUAL==ON in computeRotationFactor.
         entry.visualOn = ctrlState.is(ModBlocks.TURBINE_CONTROLLER.get())
-                && ctrlState.getValue(TurbineControllerBlock.VISUAL) == TurbineVisualState.ON;
+                && ctrlState.getValue(TurbineControllerBlock.VISUAL).isFormed();
     }
 
     private static void updateVisibility(ClientEntry entry) {
@@ -687,7 +735,7 @@ public final class TurbineRotorClientRegistry {
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be instanceof TurbineControllerBlockEntity controller) {
                         BlockState state = level.getBlockState(controller.getBlockPos());
-                        if (state.getValue(TurbineControllerBlock.VISUAL) == TurbineVisualState.ON) {
+                        if (state.getValue(TurbineControllerBlock.VISUAL).isFormed()) {
                             ensureAssemblyState(controller);
                         }
                     }

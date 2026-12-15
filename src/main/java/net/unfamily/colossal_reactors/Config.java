@@ -155,9 +155,13 @@ public class Config {
         BUILDER.comment("Rod adjacency (penalty for neighbors)").push("rods");
     }
 
-    public static final ModConfigSpec.DoubleValue ROD_ADJACENCY_PENALTY = BUILDER
-            .comment("Penalty per horizontal neighbor (rod or border). Default: 0.25")
-            .defineInRange("106c_rodAdjacencyPenalty", 0.25, 0.0, 1.0);
+    public static final ModConfigSpec.DoubleValue ROD_ADJACENCY_ENERGY_PENALTY = BUILDER
+            .comment("Energy production penalty per horizontal neighbor (rod or border). Default: 0.20")
+            .defineInRange("106c_rodAdjacencyEnergyPenalty", 0.20, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue ROD_ADJACENCY_FUEL_PENALTY = BUILDER
+            .comment("Fuel consumption penalty per horizontal neighbor (rod or border). Default: 0.15")
+            .defineInRange("106d_rodAdjacencyFuelPenalty", 0.15, 0.0, 1.0);
 
     static {
         BUILDER.pop();
@@ -437,8 +441,8 @@ public class Config {
     }
 
     public static final ModConfigSpec.IntValue TURBINE_BUILDER_BUILD_STEPS_PER_TICK = BUILDER
-            .comment("Build steps per tick while building. Default: 2")
-            .defineInRange("000_buildStepsPerTick", 2, 1, Integer.MAX_VALUE);
+            .comment("Build steps per tick while building (each blade/rod/coil cell is one step). Default: 8")
+            .defineInRange("000_buildStepsPerTick", 8, 1, Integer.MAX_VALUE);
     public static final ModConfigSpec.IntValue TURBINE_BUILDER_TANK_CAPACITY_MB = BUILDER
             .comment("Turbine Builder internal fluid tank capacity in mB. Default: 64000")
             .defineInRange("001_tankCapacityMb", 64000, 1000, Integer.MAX_VALUE);

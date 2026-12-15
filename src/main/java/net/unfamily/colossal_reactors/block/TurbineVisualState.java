@@ -2,16 +2,25 @@ package net.unfamily.colossal_reactors.block;
 
 import net.minecraft.util.StringRepresentable;
 
-/** Visual-only controller states for turbine block models (no gameplay logic yet). */
+/**
+ * Turbine controller visuals: OFF (invalid), VALIDATING (boot), ON (running),
+ * IDLE (valid but redstone-gated — off texture, still formed).
+ */
 public enum TurbineVisualState implements StringRepresentable {
     OFF("off"),
     VALIDATING("validating"),
-    ON("on");
+    ON("on"),
+    IDLE("idle");
 
     private final String name;
 
     TurbineVisualState(String name) {
         this.name = name;
+    }
+
+    /** Formed multiblock (running or redstone-gated idle). */
+    public boolean isFormed() {
+        return this == ON || this == IDLE;
     }
 
     @Override

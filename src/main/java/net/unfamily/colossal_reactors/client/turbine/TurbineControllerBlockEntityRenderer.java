@@ -7,15 +7,16 @@ import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.unfamily.colossal_reactors.ClientConfig;
 import net.unfamily.colossal_reactors.blockentity.TurbineControllerBlockEntity;
 
 /**
- * Renders spinning turbine rods and blades from the controller block entity.
+ * Renders spinning turbine rods and blades from baked geometry (1.21.1 classic render pipeline).
+ * Render path does not walk the world for blade collection.
  */
 public class TurbineControllerBlockEntityRenderer implements BlockEntityRenderer<TurbineControllerBlockEntity> {
 
@@ -38,6 +39,7 @@ public class TurbineControllerBlockEntityRenderer implements BlockEntityRenderer
         }
 
         TurbineRotorClientRegistry.ensureAssemblyState(be);
+        TurbineRotorClientRegistry.ensureGloballyRenderedOnce(be);
 
         if (!TurbineRotorClientRegistry.shouldRunBer(be)) {
             return;
@@ -45,31 +47,29 @@ public class TurbineControllerBlockEntityRenderer implements BlockEntityRenderer
 
         TurbineRotorAnimationManager.pollController(be, partialTick);
 
-        TurbineRotorAnimationManager.RotorState state = TurbineRotorAnimationManager.getState(be.getBlockPos());
-        if (state == null) {
+        TurbineRotorClientRegistry.ClientEntry entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
+        if (entry == null || entry.geometry == null || entry.geometry.isEmpty()) {
             return;
         }
 
-        float angleDegrees = state.getAngleDegrees(partialTick);
-        long[] rods = state.rodPositions();
+        TurbineRotorGeometry geometry = entry.geometry;
+        float angleDegrees = entry.getAngleDegrees(partialTick, be.getBlockPos());
+        float angleRad = (float) Math.toRadians(angleDegrees);
+        BlockPos controllerPos = be.getBlockPos();
 
-        if (rods.length == 0) {
-            return;
-        }
+        // LOD: full blades nearby, rods-only farther.
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        TurbineRotorRenderHelper.LodLevel lod = TurbineRotorClientRegistry.resolveLod(geometry.bounds(), camera);
 
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        BlockPos controllerPos = be.getBlockPos();
-        float angleRad = (float) Math.toRadians(angleDegrees);
+        TurbineRotorGeometry.BakedRod[] rods = geometry.bakedRods();
 
-        for (int i = 0; i < rods.length; i++) {
-            BlockPos rodPos = BlockPos.of(rods[i]);
-            Direction axis = state.rodFacing(i);
-            TurbineRotorRenderHelper.renderRodAssembly(
-                    level,
+        for (TurbineRotorGeometry.BakedRod rod : rods) {
+            TurbineRotorRenderHelper.renderBakedRodAssembly(
                     controllerPos,
-                    rodPos,
-                    axis,
+                    rod,
                     angleRad,
+                    lod,
                     poseStack,
                     (blockState, stack, lightAt) -> {
                         int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, lightAt);

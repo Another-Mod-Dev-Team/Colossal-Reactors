@@ -199,10 +199,34 @@ public final class TurbineBladePlacement {
         return depth;
     }
 
+    /**
+     * Outward-facing blades only (facing == lateral). Used by the builder to decide physical
+     * placement progress — excludes shared opposite-facing blades counted by {@link #depthAlong}.
+     */
+    public static int outwardDepthAlong(BlockGetter level, BlockPos rodPos, Direction lateralDir) {
+        int depth = 0;
+        BlockPos.MutableBlockPos pos = rodPos.mutable().move(lateralDir);
+        int cap = maxRing();
+        while (depth < cap && isOwnedBladeAlong(safeGetBlockState(level, pos), lateralDir)) {
+            depth++;
+            pos.move(lateralDir);
+        }
+        return depth;
+    }
+
     public static int totalBladesOnRod(Level level, BlockPos rodPos, Direction rodAxis) {
         int total = 0;
         for (Direction dir : lateralDirections(rodAxis)) {
             total += depthAlong(level, rodPos, dir);
+        }
+        return total;
+    }
+
+    /** Physical blades this rod placed (outward facing only) — for builder target checks. */
+    public static int totalOutwardBladesOnRod(Level level, BlockPos rodPos, Direction rodAxis) {
+        int total = 0;
+        for (Direction dir : lateralDirections(rodAxis)) {
+            total += outwardDepthAlong(level, rodPos, dir);
         }
         return total;
     }

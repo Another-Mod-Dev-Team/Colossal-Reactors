@@ -73,6 +73,8 @@ public class ModCreativeModeTabs {
                                 output.accept(ModItems.CHROMIUM_BLOCK.get());
                                 output.accept(ModItems.CHROMIUM_RAW_BLOCK.get());
                                 output.accept(ModItems.STAINLESS_STEEL_BLOCK.get());
+                                output.accept(ModItems.CALIFORNIUM_BLOCK.get());
+                                output.accept(ModItems.RED_CAKE_BLOCK.get());
                                 output.accept(ModItems.RAW_URANIUM.get());
                                 output.accept(ModItems.URANIUM_INGOT.get());
                                 output.accept(ModItems.LEAD_RAW.get());

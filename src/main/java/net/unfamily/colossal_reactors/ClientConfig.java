@@ -77,6 +77,10 @@ public final class ClientConfig {
             .comment("When true, rotor BER may run outside the camera frustum (heavier). Default: false")
             .define("rotor_render_offscreen", false);
 
+    public static final ModConfigSpec.IntValue TURBINE_ROTOR_LOD_FULL_DISTANCE = BUILDER
+            .comment("Within this distance (blocks to assembly bounds) draw all baked blades. Beyond: rods only. Default: 48")
+            .defineInRange("rotor_lod_full_distance", 48, 8, 128);
+
     static {
         BUILDER.pop();
     }

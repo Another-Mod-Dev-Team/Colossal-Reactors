@@ -38,6 +38,6 @@ New to multiblocks? Start with [Getting started](colossal_reactors:turbine/getti
 
 ## Stopping without breaking blocks
 
-A [Turbine Redstone Port](turbine_redstone_port.md) can shut the turbine down from outside redstone while leaving the structure intact—same role as a [Reactor Redstone Port](../multiblock/redstone_port.md).
+A [Turbine Redstone Port](turbine_redstone_port.md) can shut the turbine down from outside redstone while leaving the structure intact—same role as a [Reactor Redstone Port](../multiblock/redstone_port.md). With the gate closed the controller is **IDLE** (off model, GUI still opens); without a redstone port there is no gate.
 
 What you see on the controller depends on your **blade layout** and **coil blocks**; adjust those inside the turbine, not only on this screen.

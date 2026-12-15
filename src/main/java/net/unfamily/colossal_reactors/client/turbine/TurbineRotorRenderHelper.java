@@ -26,12 +26,69 @@ import java.util.List;
  */
 public final class TurbineRotorRenderHelper {
 
+    /** LOD: full blades, rods-only (no blades), or skip entirely (handled by caller). */
+    public enum LodLevel {
+        FULL,
+        RODS_ONLY
+    }
+
     @FunctionalInterface
     public interface BlockRenderCallback {
         void render(BlockState state, PoseStack poseStack, BlockPos lightAt);
     }
 
     private TurbineRotorRenderHelper() {}
+
+    /**
+     * Zero world-walk render path: uses baked rod/blade states from {@link TurbineRotorGeometry}.
+     */
+    public static void renderBakedRodAssembly(
+            BlockPos controllerPos,
+            TurbineRotorGeometry.BakedRod rod,
+            float angleRad,
+            LodLevel lod,
+            PoseStack poseStack,
+            BlockRenderCallback blockRenderer) {
+        BlockState rodState = rod.rodState();
+        if (!rodState.is(ModBlocks.TURBINE_ROD.get())) {
+            return;
+        }
+        BlockPos rodPos = rod.rodPos();
+        Direction rodAxis = rod.axis();
+
+        poseStack.pushPose();
+        poseStack.translate(
+                rodPos.getX() - controllerPos.getX() + 0.5,
+                rodPos.getY() - controllerPos.getY() + 0.5,
+                rodPos.getZ() - controllerPos.getZ() + 0.5);
+        poseStack.mulPose(new Quaternionf().rotateAxis(
+                angleRad, rodAxis.getStepX(), rodAxis.getStepY(), rodAxis.getStepZ()));
+
+        if (lod == LodLevel.FULL) {
+            BlockPos[] blades = rod.bladePositions();
+            BlockState[] states = rod.bladeStates();
+            for (int i = 0; i < blades.length; i++) {
+                BlockState bladeState = states[i];
+                if (!bladeState.is(ModBlocks.TURBINE_BLADE.get())) {
+                    continue;
+                }
+                BlockPos bladePos = blades[i];
+                poseStack.pushPose();
+                poseStack.translate(
+                        bladePos.getX() - rodPos.getX(),
+                        bladePos.getY() - rodPos.getY(),
+                        bladePos.getZ() - rodPos.getZ());
+                poseStack.translate(-0.5, -0.5, -0.5);
+                blockRenderer.render(bladeState, poseStack, bladePos);
+                poseStack.popPose();
+            }
+        }
+
+        poseStack.translate(-0.5, -0.5, -0.5);
+        TurbineRodRenderScope.runWithMask(null, rodPos, rodState, rod.connectorMask(),
+                () -> blockRenderer.render(rodState, poseStack, rodPos));
+        poseStack.popPose();
+    }
 
     public static void renderRodAssembly(
             Level level,

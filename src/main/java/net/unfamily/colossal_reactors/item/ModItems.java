@@ -125,6 +125,10 @@ public class ModItems {
             () -> new BlockItem(ModBlocks.CHROMIUM_RAW_BLOCK.get(), new Item.Properties()));
     public static final DeferredItem<BlockItem> STAINLESS_STEEL_BLOCK = ITEMS.register("stainless_steel_block",
             () -> new BlockItem(ModBlocks.STAINLESS_STEEL_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> CALIFORNIUM_BLOCK = ITEMS.register("californium_block",
+            () -> new BlockItem(ModBlocks.CALIFORNIUM_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> RED_CAKE_BLOCK = ITEMS.register("red_cake_block",
+            () -> new BlockItem(ModBlocks.RED_CAKE_BLOCK.get(), new Item.Properties()));
 
     // Raw materials and ingots
     public static final DeferredItem<Item> RAW_URANIUM = ITEMS.register("raw_uranium",

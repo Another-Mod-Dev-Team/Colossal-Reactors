@@ -25,7 +25,13 @@ public final class TurbineRodRenderScope {
             mask = TurbineRodConnectorVisibility.lateralConnectorMask(
                     level, rodPos, rodState.getValue(TurbineRodBlock.FACING));
         }
-        CONTEXT.set(new Context(level, rodPos, rodState, mask));
+        runWithMask(level, rodPos, rodState, mask, action);
+    }
+
+    /** Submit path with pre-baked connector mask (no neighbor walk). */
+    public static void runWithMask(
+            @Nullable Level level, BlockPos rodPos, BlockState rodState, int connectorMask, Runnable action) {
+        CONTEXT.set(new Context(level, rodPos, rodState, connectorMask));
         try {
             action.run();
         } finally {
