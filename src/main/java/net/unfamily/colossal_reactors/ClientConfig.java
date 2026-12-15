@@ -61,8 +61,8 @@ public final class ClientConfig {
             .define("enable_rotor_rotation", true);
 
     public static final ModConfigSpec.DoubleValue TURBINE_ROTOR_MAX_DEG_PER_TICK = BUILDER
-            .comment("Maximum rotation speed in degrees per tick at full load (RF or steam vs estimated max). Default: 30")
-            .defineInRange("rotor_max_deg_per_tick", 30.0, 0.1, 270.0);
+            .comment("Maximum rotation speed in degrees per tick at full load (display only; no FPS cost). Default: 50")
+            .defineInRange("rotor_max_deg_per_tick", 50.0, 0.1, 270.0);
 
     public static final ModConfigSpec.DoubleValue TURBINE_ROTOR_MIN_LOAD_TO_SPIN = BUILDER
             .comment("Minimum load factor (0-1) before the rotor starts spinning visually. Default: 0.01")
