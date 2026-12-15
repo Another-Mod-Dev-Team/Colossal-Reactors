@@ -46,6 +46,15 @@ public record TurbineRotorGeometry(
         return rodPositions.length == 0;
     }
 
+    /** Total baked blade blocks across all rods (for LOD / submit caps). */
+    public int totalBladeCount() {
+        int n = 0;
+        for (BakedRod rod : bakedRods) {
+            n += rod.bladeCount();
+        }
+        return n;
+    }
+
     public static long computeFingerprint(long[] rods, byte[] facings) {
         long hash = 1L;
         for (long rod : rods) {

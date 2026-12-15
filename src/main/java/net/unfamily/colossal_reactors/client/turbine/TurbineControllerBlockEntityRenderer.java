@@ -57,19 +57,27 @@ public class TurbineControllerBlockEntityRenderer implements BlockEntityRenderer
         float angleRad = (float) Math.toRadians(angleDegrees);
         BlockPos controllerPos = be.getBlockPos();
 
-        // LOD: full blades nearby, rods-only farther.
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        TurbineRotorRenderHelper.LodLevel lod = TurbineRotorClientRegistry.resolveLod(geometry.bounds(), camera);
+        TurbineRotorRenderHelper.LodLevel lod = TurbineRotorClientRegistry.resolveLod(
+                geometry.bounds(), camera, geometry.totalBladeCount());
 
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         TurbineRotorGeometry.BakedRod[] rods = geometry.bakedRods();
 
-        for (TurbineRotorGeometry.BakedRod rod : rods) {
+        for (int i = 0; i < rods.length; i++) {
+            if (!TurbineRotorRenderHelper.shouldRenderRodAtLod(lod, i)) {
+                continue;
+            }
+            TurbineRotorGeometry.BakedRod rod = rods[i];
+            TurbineRotorRenderHelper.LodLevel rodLod =
+                    lod == TurbineRotorRenderHelper.LodLevel.IMPOSTOR
+                            ? TurbineRotorRenderHelper.LodLevel.RODS_ONLY
+                            : lod;
             TurbineRotorRenderHelper.renderBakedRodAssembly(
                     controllerPos,
                     rod,
                     angleRad,
-                    lod,
+                    rodLod,
                     poseStack,
                     (blockState, stack, lightAt) -> {
                         int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, lightAt);
