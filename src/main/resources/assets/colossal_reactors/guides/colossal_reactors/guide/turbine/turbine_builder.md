@@ -37,6 +37,16 @@ Build order: **outer shell** → **closure deck** → **rod controllers** (one p
 
 The builder does **not** place the exterior **Turbine Controller** or ports—add those by hand after the build.
 
+## Construction lock (server-wide)
+
+Only **one** reactor or turbine builder may actively place blocks at a time (shared lock with the [Reactor Builder](../multiblock/reactor_builder.md)).
+
+- If another builder is already constructing, **Build** is disabled. The tooltip shows type (**reactor** / **turbine**), progress **%**, and footprint **size**.
+- Waiting on missing buffer items pauses that builder and frees the lock.
+- An unloaded / unchunked builder does **not** block others forever.
+
+Website **Preview** uses lightweight structure boxes (not one marker per cell), so large Website designs should not freeze the client.
+
 ## Simulation panel
 
 Shows expected **RF/t** and **steam**, coil and blade bonuses (including the −5% when any rod column lacks a controller), and a **material list**. Blade item counts are **physical** unique blades (not the higher logical/shared total used at runtime)—see [Rods and blades](turbine_rod_and_blades.md). Website seeds are included in the simulation when the design is valid. Button names can vary by version; read the tooltips on screen while you work.

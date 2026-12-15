@@ -294,7 +294,7 @@
   "gui.colossal_reactors.reactor_builder.tooltip.heat_sink_left": "Tasto sinistro: successivo",
   "gui.colossal_reactors.reactor_builder.tooltip.heat_sink_right": "Tasto destro: precedente",
   "gui.colossal_reactors.reactor_builder.build": "Costruisci",
-  "gui.colossal_reactors.builder.build.busy": "Un builder %s sta già costruendo (%s%%, %sx%sx%s).",
+  "gui.colossal_reactors.builder.build.busy": "Un altro builder %s sta già costruendo (%s%%, dimensioni %s×%s×%s).\nSolo un builder alla volta può costruire. Quelli in attesa di risorse si mettono in pausa e liberano il lock.",
   "gui.colossal_reactors.builder.build.busy.type.reactor": "reattore",
   "gui.colossal_reactors.builder.build.busy.type.turbine": "turbina",
   "gui.colossal_reactors.reactor_builder.build.tooltip": "Avvia la costruzione del reattore da inventario e tank. Si ferma se compaiono zone rosse.",

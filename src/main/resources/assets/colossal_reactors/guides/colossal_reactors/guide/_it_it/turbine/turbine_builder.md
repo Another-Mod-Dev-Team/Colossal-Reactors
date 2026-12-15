@@ -37,6 +37,16 @@ Ordine di build: **guscio esterno** → **deck di chiusura** → **rod controlle
 
 Il builder **non** posiziona il **Turbine Controller** esterno né le porte—aggiungili a mano dopo il build.
 
+## Lock di costruzione (globale sul server)
+
+Solo **un** builder reattore o turbina alla volta può piazzare blocchi (stesso lock del [Reactor Builder](../multiblock/reactor_builder.md)).
+
+- Se un altro builder sta già costruendo, **Build** è disabilitato. Il tooltip mostra tipo (**reattore** / **turbina**), **%** di progresso e **dimensioni** dell’impronta.
+- In attesa di item mancanti nel buffer, quel builder si mette in pausa e libera il lock.
+- Un builder non caricato / fuori chunk **non** blocca gli altri per sempre.
+
+La **Preview** Website usa structure box leggere (non un marker per cella), così i design Website grandi non dovrebbero congelare il client.
+
 ## Pannello simulazione
 
 Mostra **RF/t** e **vapore** attesi, bonus coil e blade (incluso il −5% se qualche colonna rod non ha controller) e un **elenco materiali**. I conteggi blade sono blade **fisiche** uniche (non il totale logico/condiviso più alto usato a runtime)—vedi [Rod e blade](turbine_rod_and_blades.md). I seed Website entrano nella simulazione quando il design è valido. I nomi dei pulsanti possono variare; leggi i tooltip a schermo.

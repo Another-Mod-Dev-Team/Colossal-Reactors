@@ -39,6 +39,14 @@ The **Reactor Builder** places the **reactor interior and shell** from materials
 
 **Simulation** estimates stats and material counts (Website seeds included when valid); it does **not** start the real reactor.
 
+## Construction lock (server-wide)
+
+Only **one** reactor or turbine builder may actively place blocks at a time (keeps TPS impact down).
+
+- If another builder is already constructing, **Build** is disabled. The tooltip shows whether it is a **reactor** or **turbine** builder, its progress **%**, and footprint **size**.
+- A builder that stops making progress (typically waiting for buffer materials) **pauses itself** and frees the lock so someone else can start.
+- A builder whose chunk is unloaded does **not** keep the lock forever.
+
 <GameScene zoom="4" background="transparent">
   <ImportStructure src="/assets/assemblies/minimal_reactor_automation.snbt" />
   <IsometricCamera yaw="210" pitch="25" />
