@@ -460,9 +460,9 @@ public class TurbineControllerBlockEntity extends BlockEntity
         syncRuntimeOnly = turbineOn;
         setChanged();
         if (turbineOn) {
+            // Flag stays set until getUpdatePacket consumes it — sendBlockUpdated only queues.
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
-        syncRuntimeOnly = false;
     }
 
     private CompoundTag buildStructureSyncTag() {
@@ -860,9 +860,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
                 updateFluidBufferCapacities(sl, cachedResult);
             }
         }
-        if (level != null && level.isClientSide()) {
-            TurbineRotorClientRegistry.onBlockEntityLoad(this);
-        }
+        // Client rotor cache: onLoad (chunk) or dispatchClientCacheReset (packets) — not here.
     }
 
     @Override
@@ -927,6 +925,14 @@ public class TurbineControllerBlockEntity extends BlockEntity
     @Nullable
     @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {
+        // Structure sync wins over runtime when both flags are set (consumed in getUpdateTag).
+        if (syncStructureOnly) {
+            return ClientboundBlockEntityDataPacket.create(this);
+        }
+        if (syncRuntimeOnly) {
+            syncRuntimeOnly = false;
+            return ClientboundBlockEntityDataPacket.create(this, (be, registryAccess) -> buildRuntimeSyncTag());
+        }
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
@@ -937,9 +943,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
             syncStructureOnly = false;
             return tag;
         }
-        if (syncRuntimeOnly) {
-            return buildRuntimeSyncTag();
-        }
+        // Runtime sync uses getUpdatePacket with an explicit tag; chunk load always gets full state.
         return saveWithoutMetadata(registries);
     }
 }
