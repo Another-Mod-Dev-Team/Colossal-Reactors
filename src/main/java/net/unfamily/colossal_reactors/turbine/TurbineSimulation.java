@@ -230,8 +230,8 @@ public final class TurbineSimulation {
             }
         }
 
-        boolean producingEnergy = rfPushed > 0;
-        controller.setRuntimeStats(rfPushed, steamConsumed, producingEnergy, gateOpen);
+        boolean rotorActive = rfPushed > 0 || steamConsumed > 0;
+        controller.setRuntimeStats(rfPushed, steamConsumed, rotorActive, gateOpen);
     }
 
     private static boolean hasPowerPortSpace(ServerLevel level, long[] powerPortPositions) {

@@ -35,20 +35,26 @@ public final class TurbineRotorClientRegistry {
     private static final Long2FloatOpenHashMap CLIENT_ROTATION_FACTOR = new Long2FloatOpenHashMap();
     private static final LongOpenHashSet HIDDEN_STATIC = new LongOpenHashSet();
     private static final LongOpenHashSet PREVIOUS_HIDDEN = new LongOpenHashSet();
-    /** Display-only crawl when spinning at low load (does not affect RF/steam). */
-    private static final float MIN_VISUAL_DEG_PER_TICK = 4f;
-    /** Display-only top speed; kept below sim max to avoid wagon-wheel freeze. */
-    private static final float MAX_VISUAL_DEG_PER_TICK = 18f;
+    /** Display-only floor for load ≤15% while spinning (~2.7°/frame at 60 fps). */
+    private static final float MIN_VISUAL_DEG_PER_TICK = 8f;
+    /** Display-only top at 100% RF; kept at 12°/tick to avoid wagon-wheel freeze at 35–60 fps. */
+    private static final float MAX_VISUAL_DEG_PER_TICK = 12f;
+    /** RF% at/below which visual speed stays at MIN (plateau). */
+    private static final float MIN_VISUAL_LOAD_PLATEAU = 0.15f;
 
     private TurbineRotorClientRegistry() {}
 
     /**
-     * Maps synced load factor to visible °/tick: low flow = crawl, max flow = fast but readable.
-     * Independent of {@link ClientConfig#TURBINE_ROTOR_MAX_DEG_PER_TICK} (sim feel only).
+     * Maps synced RF load (currentRf / maxEstimatedRf) to visible °/tick for ~60 Hz:
+     * ≤15% → MIN, 100% → MAX, linear between. Independent of sim {@code rotor_max_deg_per_tick}.
      */
     private static float visualSpeedDegrees(BlockPos controllerPos, float loadFactor) {
-        float factor = CLIENT_ROTATION_FACTOR.getOrDefault(controllerPos.asLong(), loadFactor);
-        float t = Math.max(0f, Math.min(1f, factor));
+        float load = Math.max(0f, Math.min(1f,
+                CLIENT_ROTATION_FACTOR.getOrDefault(controllerPos.asLong(), loadFactor)));
+        if (load <= MIN_VISUAL_LOAD_PLATEAU) {
+            return MIN_VISUAL_DEG_PER_TICK;
+        }
+        float t = (load - MIN_VISUAL_LOAD_PLATEAU) / (1f - MIN_VISUAL_LOAD_PLATEAU);
         return MIN_VISUAL_DEG_PER_TICK + (MAX_VISUAL_DEG_PER_TICK - MIN_VISUAL_DEG_PER_TICK) * t;
     }
 
@@ -68,6 +74,8 @@ public final class TurbineRotorClientRegistry {
         boolean powered;
         float loadFactor;
         float angleDegrees;
+        /** °/tick locked in {@link #advanceAngle}; render must not recompute from live load. */
+        float displaySpeedDegrees;
         float lastRenderPartial = -1f;
         boolean wasSpinning;
         VisibilityState visibility = VisibilityState.INACTIVE;
@@ -81,10 +89,9 @@ public final class TurbineRotorClientRegistry {
             if (!visualOn || geometry == null || geometry.isEmpty()) {
                 return false;
             }
-            if (!redstoneGateOpen || outputReturnBufferFull || !powered) {
-                return false;
-            }
-            return loadFactor >= ClientConfig.TURBINE_ROTOR_MIN_LOAD_TO_SPIN.get().floatValue();
+            // Do not gate on client-side condensate "full" (fluid lists / cap often desynced).
+            // Do not gate on min load — low RF still spins; visualSpeedDegrees plateaus ≤15%.
+            return redstoneGateOpen && powered;
         }
 
         boolean hasRenderableGeometry() {
@@ -98,18 +105,22 @@ public final class TurbineRotorClientRegistry {
             if (!shouldAnimate()) {
                 return angleDegrees;
             }
-            float speed = visualSpeedDegrees(controllerPos, loadFactor);
-            return angleDegrees + speed * partialTick;
+            // First spin frame before clientTick: seed speed so extract is not stuck at 0°.
+            if (displaySpeedDegrees <= 0f) {
+                displaySpeedDegrees = visualSpeedDegrees(controllerPos, loadFactor);
+            }
+            return angleDegrees + displaySpeedDegrees * partialTick;
         }
 
         void advanceAngle(BlockPos controllerPos) {
             if (!shouldAnimate()) {
+                displaySpeedDegrees = 0f;
                 lastRenderPartial = -1f;
                 return;
             }
-            float speed = visualSpeedDegrees(controllerPos, loadFactor);
-            if (speed > 0f) {
-                angleDegrees = (angleDegrees + speed) % 360f;
+            displaySpeedDegrees = visualSpeedDegrees(controllerPos, loadFactor);
+            if (displaySpeedDegrees > 0f) {
+                angleDegrees = (angleDegrees + displaySpeedDegrees) % 360f;
             }
             lastRenderPartial = -1f;
         }
@@ -705,7 +716,7 @@ public final class TurbineRotorClientRegistry {
         if (result == null || !result.valid()) {
             return 0f;
         }
-        if (!source.isRedstoneGateOpen() || source.isOutputReturnBufferFull() || !source.isProducingEnergy()) {
+        if (!source.isRedstoneGateOpen() || !source.isProducingEnergy()) {
             return 0f;
         }
         return source.getRotorLoadFactor();

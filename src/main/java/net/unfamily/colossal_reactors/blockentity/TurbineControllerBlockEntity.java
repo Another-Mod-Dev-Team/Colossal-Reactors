@@ -562,23 +562,30 @@ public class TurbineControllerBlockEntity extends BlockEntity
     }
 
     /**
-     * Mekanism-style flow factor 0..1: actual RF output this tick vs estimated max RF (from steam/input capacity).
+     * Flow factor 0..1: max of RF vs estimated max RF and steam vs max steam demand.
      */
     private float computeRotorLoadFactor(long rfPerTick, double steamPerTick) {
         TurbineValidation.Result result = getCachedResult();
         if (result == null || !result.valid()) {
             return 0f;
         }
+        float rfLoad = 0f;
         double maxRf = result.estimatedRfPerTick();
-        if (maxRf > 0) {
-            return (float) Math.min(1.0, rfPerTick / maxRf);
+        if (maxRf > 0.0) {
+            // Real RF can exceed estimate; clamp so visual speed stays at 100%.
+            rfLoad = (float) Math.min(1.0, rfPerTick / maxRf);
         }
-        return 0f;
+        float steamLoad = 0f;
+        double maxSteam = result.maxSteamMbPerTick();
+        if (maxSteam > 0.0) {
+            steamLoad = (float) Math.min(1.0, steamPerTick / maxSteam);
+        }
+        return Math.max(rfLoad, steamLoad);
     }
 
-    /** True when the turbine pushed RF this tick (not merely consumed steam). */
+    /** True when the turbine pushed RF or consumed steam this tick (rotor may spin). */
     public boolean isProducingEnergy() {
-        return lastRfPerTick > 0;
+        return lastRfPerTick > 0 || lastSteamPerTick > 0.0;
     }
 
     /** Recomputes gate + runtime and syncs clients (call when a turbine redstone port signal changes). */

@@ -40,12 +40,12 @@ public class TurbineControllerBlockEntityRenderer implements BlockEntityRenderer
 
         TurbineRotorClientRegistry.ensureAssemblyState(be);
         TurbineRotorClientRegistry.ensureGloballyRenderedOnce(be);
+        // Sync RF/steam/gate before shouldRunBer — otherwise cold start stays on static blocks.
+        TurbineRotorAnimationManager.pollController(be, partialTick);
 
         if (!TurbineRotorClientRegistry.shouldRunBer(be)) {
             return;
         }
-
-        TurbineRotorAnimationManager.pollController(be, partialTick);
 
         TurbineRotorClientRegistry.ClientEntry entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
         if (entry == null || entry.geometry == null || entry.geometry.isEmpty()) {
