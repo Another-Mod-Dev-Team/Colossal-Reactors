@@ -58,10 +58,11 @@ public class TurbineControllerBlockEntityRenderer
             entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
         }
         TurbineRotorClientRegistry.ensureGloballyRenderedOnce(be);
+        // Sync RF/steam/gate before shouldRunBer — otherwise cold start stays on static blocks.
+        TurbineRotorAnimationManager.pollController(be, partialTicks);
         if (!TurbineRotorClientRegistry.shouldRunBer(be)) {
             return;
         }
-        TurbineRotorAnimationManager.pollController(be, partialTicks);
         entry = TurbineRotorClientRegistry.getEntry(be.getBlockPos());
         if (entry == null || entry.geometry == null || entry.geometry.isEmpty()) {
             return;
