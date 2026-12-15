@@ -63,7 +63,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
 
     /** When true, {@link #getUpdateTag} sends only runtime/rotation fields. */
     private transient boolean syncRuntimeOnly;
-    /** When true, next {@link #getUpdateTag} sends rod positions + revision. */
+    /** When true, next {@link #getUpdateTag} sends bounds + revision (no RodPos). */
     private transient boolean syncStructureOnly;
 
     /** Incremented on each {@link #rebuildPartCaches}; client invalidates rotor geometry when it changes. */
@@ -481,10 +481,8 @@ public class TurbineControllerBlockEntity extends BlockEntity
         } else {
             tag.putBoolean("val_valid", false);
         }
-        if (cachedRodPositions.length > 0) {
-            tag.putLongArray("RodPos", cachedRodPositions);
-            tag.putByteArray("RodFacing", cachedRodFacings);
-        }
+        // Do not sync RodPos/RodFacing here: a 65³ turbine can exceed the 2MB chunk/BE NBT cap.
+        // Client rebuilds rotor geometry from the world using validation bounds (see TurbineRotorGeometry).
         // Same tick as first validation often coalesces structure+runtime into one packet;
         // structure wins in getUpdatePacket — include runtime so the rotor can start without a flow toggle.
         writeRuntimeFieldsToTag(tag);
@@ -552,6 +550,8 @@ public class TurbineControllerBlockEntity extends BlockEntity
         if (tag.contains("RodPos")) {
             cachedRodPositions = tag.getLongArray("RodPos");
             cachedRodFacings = tag.contains("RodFacing") ? tag.getByteArray("RodFacing") : new byte[0];
+        } else if (level != null && cachedResult.valid()) {
+            rebuildPartCachesQuiet(level, cachedResult);
         } else {
             cachedRodPositions = new long[0];
             cachedRodFacings = new byte[0];
@@ -830,10 +830,8 @@ public class TurbineControllerBlockEntity extends BlockEntity
         saveFluidList(tag, TAG_STEAM_BUFFER, steamInputEntries);
         saveFluidList(tag, TAG_OUTPUT_BUFFER, outputReturnEntries);
         tag.putInt(TAG_STRUCTURE_REVISION, structureRevision);
-        if (cachedRodPositions.length > 0) {
-            tag.putLongArray("RodPos", cachedRodPositions);
-            tag.putByteArray("RodFacing", cachedRodFacings);
-        }
+        // RodPos/RodFacing stay memory-only. Persisting tens of thousands of rod longs (65³) bloated
+        // chunk sync via getUpdateTag → NbtAccounterException. Client rebuilds from the world.
     }
 
     @Override
@@ -930,6 +928,10 @@ public class TurbineControllerBlockEntity extends BlockEntity
     @Override
     public void onLoad() {
         super.onLoad();
+        // Rods are not persisted/synced; refill from world when bounds are known.
+        if (level != null && cachedResult.valid() && cachedRodPositions.length == 0) {
+            rebuildPartCachesQuiet(level, cachedResult);
+        }
         if (level != null && level.isClientSide()) {
             TurbineRotorClientRegistry.onBlockEntityLoad(this);
             return;
@@ -978,7 +980,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
             syncStructureOnly = false;
             return tag;
         }
-        // Runtime sync uses getUpdatePacket with an explicit tag; chunk load always gets full state.
+        // Chunk load / default BE sync: RodPos omitted from saveAdditional (large turbines).
         return saveWithoutMetadata(registries);
     }
 }
