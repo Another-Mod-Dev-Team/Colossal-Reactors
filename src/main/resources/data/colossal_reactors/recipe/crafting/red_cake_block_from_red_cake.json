@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["III", "III", "III"],
+  "key": { "I": { "item": "colossal_reactors:red_cake" } },
+  "result": { "id": "colossal_reactors:red_cake_block", "count": 1 }
+}

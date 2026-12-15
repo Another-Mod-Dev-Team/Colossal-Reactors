@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{ "item": "colossal_reactors:californium_block" }],
+  "result": { "id": "colossal_reactors:californium_crystals", "count": 9 }
+}

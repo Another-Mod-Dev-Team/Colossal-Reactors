@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{ "item": "colossal_reactors:red_cake_block" }],
+  "result": { "id": "colossal_reactors:red_cake", "count": 9 }
+}
