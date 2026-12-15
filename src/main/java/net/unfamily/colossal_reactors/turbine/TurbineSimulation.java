@@ -231,7 +231,8 @@ public final class TurbineSimulation {
             }
         }
 
-        boolean rotorActive = rfPushed > 0 || steamConsumed > 0;
+        boolean rotorActive = rfPushed > 0 || steamConsumed > 0
+                || (gateOpen && controller.getTotalSteamInputMb() > 0);
         controller.setRuntimeStats(rfPushed, steamConsumed, rotorActive, gateOpen);
     }
 
