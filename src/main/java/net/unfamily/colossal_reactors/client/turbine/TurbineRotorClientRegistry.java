@@ -35,27 +35,25 @@ public final class TurbineRotorClientRegistry {
     private static final Long2FloatOpenHashMap CLIENT_ROTATION_FACTOR = new Long2FloatOpenHashMap();
     private static final LongOpenHashSet HIDDEN_STATIC = new LongOpenHashSet();
     private static final LongOpenHashSet PREVIOUS_HIDDEN = new LongOpenHashSet();
-    /** Display-only floor for load ≤15% while spinning (~2.7°/frame at 60 fps). */
-    private static final float MIN_VISUAL_DEG_PER_TICK = 8f;
-    /** Display-only top at 100% RF; kept at 12°/tick to avoid wagon-wheel freeze at 35–60 fps. */
-    private static final float MAX_VISUAL_DEG_PER_TICK = 12f;
+    /** Display-only floor for load ≤5% while spinning. */
+    private static final float MIN_VISUAL_DEG_PER_TICK = 6f;
     /** RF% at/below which visual speed stays at MIN (plateau). */
-    private static final float MIN_VISUAL_LOAD_PLATEAU = 0.15f;
+    private static final float MIN_VISUAL_LOAD_PLATEAU = 0.05f;
 
     private TurbineRotorClientRegistry() {}
 
     /**
-     * Maps synced RF load (currentRf / maxEstimatedRf) to visible °/tick for ~60 Hz:
-     * ≤15% → MIN, 100% → MAX, linear between. Independent of sim {@code rotor_max_deg_per_tick}.
+     * Maps synced load to visible °/tick: ≤5% → MIN, 100% → {@link ClientConfig#TURBINE_ROTOR_MAX_DEG_PER_TICK}.
      */
     private static float visualSpeedDegrees(BlockPos controllerPos, float loadFactor) {
         float load = Math.max(0f, Math.min(1f,
                 CLIENT_ROTATION_FACTOR.getOrDefault(controllerPos.asLong(), loadFactor)));
+        float maxDeg = ClientConfig.TURBINE_ROTOR_MAX_DEG_PER_TICK.get().floatValue();
         if (load <= MIN_VISUAL_LOAD_PLATEAU) {
             return MIN_VISUAL_DEG_PER_TICK;
         }
         float t = (load - MIN_VISUAL_LOAD_PLATEAU) / (1f - MIN_VISUAL_LOAD_PLATEAU);
-        return MIN_VISUAL_DEG_PER_TICK + (MAX_VISUAL_DEG_PER_TICK - MIN_VISUAL_DEG_PER_TICK) * t;
+        return MIN_VISUAL_DEG_PER_TICK + (maxDeg - MIN_VISUAL_DEG_PER_TICK) * t;
     }
 
     public enum VisibilityState {

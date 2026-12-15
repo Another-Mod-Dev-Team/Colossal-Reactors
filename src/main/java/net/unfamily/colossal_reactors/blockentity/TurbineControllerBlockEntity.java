@@ -485,7 +485,42 @@ public class TurbineControllerBlockEntity extends BlockEntity
             tag.putLongArray("RodPos", cachedRodPositions);
             tag.putByteArray("RodFacing", cachedRodFacings);
         }
+        // Same tick as first validation often coalesces structure+runtime into one packet;
+        // structure wins in getUpdatePacket — include runtime so the rotor can start without a flow toggle.
+        writeRuntimeFieldsToTag(tag);
         return tag;
+    }
+
+    private void writeRuntimeFieldsToTag(CompoundTag tag) {
+        tag.putBoolean("Powered", powered);
+        tag.putBoolean("RedstoneGateOpen", redstoneGateOpen);
+        tag.putFloat("RotorLoad", rotorLoadFactor);
+        tag.putLong("LastRf", lastRfPerTick);
+        tag.putDouble("LastSteam", lastSteamPerTick);
+        tag.putBoolean("OutputReturnBuf", cachedOutputReturnBuffer);
+        tag.putInt("OutRetMb", getTotalOutputReturnMb());
+        tag.putInt("SteamInMb", getTotalSteamInputMb());
+    }
+
+    private void applyRuntimeFieldsFromTag(CompoundTag tag) {
+        if (tag.contains("Powered")) {
+            powered = tag.getBoolean("Powered");
+        }
+        if (tag.contains("RedstoneGateOpen")) {
+            redstoneGateOpen = tag.getBoolean("RedstoneGateOpen");
+        }
+        if (tag.contains("RotorLoad")) {
+            rotorLoadFactor = tag.getFloat("RotorLoad");
+        }
+        if (tag.contains("LastRf")) {
+            lastRfPerTick = tag.getLong("LastRf");
+        }
+        if (tag.contains("LastSteam")) {
+            lastSteamPerTick = tag.getDouble("LastSteam");
+        }
+        if (tag.contains("OutputReturnBuf")) {
+            cachedOutputReturnBuffer = tag.getBoolean("OutputReturnBuf");
+        }
     }
 
     private void applyStructureSyncTag(CompoundTag tag) {
@@ -521,19 +556,14 @@ public class TurbineControllerBlockEntity extends BlockEntity
             cachedRodPositions = new long[0];
             cachedRodFacings = new byte[0];
         }
+        applyRuntimeFieldsFromTag(tag);
     }
 
     private CompoundTag buildRuntimeSyncTag() {
         CompoundTag tag = new CompoundTag();
         tag.putBoolean(TAG_RUNTIME_ONLY, true);
         tag.putInt(TAG_STRUCTURE_REVISION, structureRevision);
-        tag.putBoolean("Powered", powered);
-        tag.putBoolean("RedstoneGateOpen", redstoneGateOpen);
-        tag.putFloat("RotorLoad", rotorLoadFactor);
-        tag.putLong("LastRf", lastRfPerTick);
-        tag.putDouble("LastSteam", lastSteamPerTick);
-        tag.putBoolean("OutputReturnBuf", cachedOutputReturnBuffer);
-        tag.putInt("OutRetMb", getTotalOutputReturnMb());
+        writeRuntimeFieldsToTag(tag);
         return tag;
     }
 
@@ -541,28 +571,11 @@ public class TurbineControllerBlockEntity extends BlockEntity
         if (tag.contains(TAG_STRUCTURE_REVISION)) {
             structureRevision = tag.getInt(TAG_STRUCTURE_REVISION);
         }
-        if (tag.contains("Powered")) {
-            powered = tag.getBoolean("Powered");
-        }
-        if (tag.contains("RedstoneGateOpen")) {
-            redstoneGateOpen = tag.getBoolean("RedstoneGateOpen");
-        }
-        if (tag.contains("RotorLoad")) {
-            rotorLoadFactor = tag.getFloat("RotorLoad");
-        }
-        if (tag.contains("LastRf")) {
-            lastRfPerTick = tag.getLong("LastRf");
-        }
-        if (tag.contains("LastSteam")) {
-            lastSteamPerTick = tag.getDouble("LastSteam");
-        }
-        if (tag.contains("OutputReturnBuf")) {
-            cachedOutputReturnBuffer = tag.getBoolean("OutputReturnBuf");
-        }
+        applyRuntimeFieldsFromTag(tag);
     }
 
     /**
-     * Flow factor 0..1: max of RF vs estimated max RF and steam vs max steam demand.
+     * Flow factor 0..1: max of RF%, steam throughput%, and steam buffer fill.
      */
     private float computeRotorLoadFactor(long rfPerTick, double steamPerTick) {
         TurbineValidation.Result result = getCachedResult();
@@ -580,12 +593,23 @@ public class TurbineControllerBlockEntity extends BlockEntity
         if (maxSteam > 0.0) {
             steamLoad = (float) Math.min(1.0, steamPerTick / maxSteam);
         }
-        return Math.max(rfLoad, steamLoad);
+        float bufferLoad = 0f;
+        int steamCap = getSteamInputCapacityMb();
+        if (steamCap > 0) {
+            bufferLoad = Math.min(1f, (float) getTotalSteamInputMb() / (float) steamCap);
+        }
+        return Math.max(rfLoad, Math.max(steamLoad, bufferLoad));
     }
 
-    /** True when the turbine pushed RF or consumed steam this tick (rotor may spin). */
+    /**
+     * True when the rotor may spin: synced {@code powered} (includes steam-buffer cold-start),
+     * RF/steam this tick, or local steam waiting with gate open.
+     */
     public boolean isProducingEnergy() {
-        return lastRfPerTick > 0 || lastSteamPerTick > 0.0;
+        if (powered || lastRfPerTick > 0 || lastSteamPerTick > 0.0) {
+            return true;
+        }
+        return redstoneGateOpen && getTotalSteamInputMb() > 0;
     }
 
     /** Recomputes gate + runtime and syncs clients (call when a turbine redstone port signal changes). */
@@ -933,9 +957,12 @@ public class TurbineControllerBlockEntity extends BlockEntity
     @Nullable
     @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {
-        // Structure sync wins over runtime when both flags are set (consumed in getUpdateTag).
+        // First validation: rebuildPartCaches + tickSimulation set both flags in one tick;
+        // one sendBlockUpdated coalesces — structure must carry runtime (see buildStructureSyncTag).
         if (syncStructureOnly) {
-            return ClientboundBlockEntityDataPacket.create(this);
+            syncStructureOnly = false;
+            syncRuntimeOnly = false;
+            return ClientboundBlockEntityDataPacket.create(this, (be, registryAccess) -> buildStructureSyncTag());
         }
         if (syncRuntimeOnly) {
             syncRuntimeOnly = false;
