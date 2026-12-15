@@ -80,14 +80,14 @@ public class Config {
     }
 
     public static final ModConfigSpec.IntValue MAX_REACTOR_WIDTH = BUILDER
-            .comment("Maximum reactor width (X or Z). Default: 65")
-            .defineInRange("000_maxReactorWidth", 65, 1, Integer.MAX_VALUE);
+            .comment("Maximum reactor width (X or Z). Default: 32")
+            .defineInRange("000_maxReactorWidth", 32, 1, Integer.MAX_VALUE);
     public static final ModConfigSpec.IntValue MAX_REACTOR_LENGTH = BUILDER
-            .comment("Maximum reactor length (X or Z). Default: 64")
-            .defineInRange("001_maxReactorLength", 65, 1, Integer.MAX_VALUE);
+            .comment("Maximum reactor length (X or Z). Default: 32")
+            .defineInRange("001_maxReactorLength", 32, 1, Integer.MAX_VALUE);
     public static final ModConfigSpec.IntValue MAX_REACTOR_HEIGHT = BUILDER
-            .comment("Maximum reactor height (Y). Default: 65")
-            .defineInRange("002_maxReactorHeight", 65, 1, Integer.MAX_VALUE);
+            .comment("Maximum reactor height (Y). Default: 32")
+            .defineInRange("002_maxReactorHeight", 32, 1, Integer.MAX_VALUE);
 
     static {
         BUILDER.pop();
@@ -313,14 +313,14 @@ public class Config {
     }
 
     public static final ModConfigSpec.IntValue MAX_TURBINE_WIDTH = BUILDER
-            .comment("Maximum turbine width (X or Z). Default: 65")
-            .defineInRange("000_maxTurbineWidth", 65, 1, Integer.MAX_VALUE);
+            .comment("Maximum turbine width (X or Z). Default: 32")
+            .defineInRange("000_maxTurbineWidth", 32, 1, Integer.MAX_VALUE);
     public static final ModConfigSpec.IntValue MAX_TURBINE_LENGTH = BUILDER
-            .comment("Maximum turbine length (X or Z). Default: 65")
-            .defineInRange("001_maxTurbineLength", 65, 1, Integer.MAX_VALUE);
+            .comment("Maximum turbine length (X or Z). Default: 32")
+            .defineInRange("001_maxTurbineLength", 32, 1, Integer.MAX_VALUE);
     public static final ModConfigSpec.IntValue MAX_TURBINE_HEIGHT = BUILDER
-            .comment("Maximum turbine height (Y). Default: 65")
-            .defineInRange("002_maxTurbineHeight", 65, 1, Integer.MAX_VALUE);
+            .comment("Maximum turbine height (Y). Default: 32")
+            .defineInRange("002_maxTurbineHeight", 32, 1, Integer.MAX_VALUE);
 
     static {
         BUILDER.pop();
