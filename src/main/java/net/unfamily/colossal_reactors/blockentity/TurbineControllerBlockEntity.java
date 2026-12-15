@@ -7,9 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.LongTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -76,7 +74,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
 
     /** When true, {@link #getUpdateTag} sends only runtime/rotation fields. */
     private transient boolean syncRuntimeOnly;
-    /** When true, next {@link #getUpdateTag} sends rod positions + revision. */
+    /** When true, next {@link #getUpdateTag} sends bounds + revision (no RodPos). */
     private transient boolean syncStructureOnly;
 
     /** Incremented on each {@link #rebuildPartCaches}; client invalidates rotor geometry when it changes. */
@@ -463,7 +461,8 @@ public class TurbineControllerBlockEntity extends BlockEntity
         } else {
             tag.putBoolean("val_valid", false);
         }
-        writeRodCacheToTag(tag, cachedRodPositions, cachedRodFacings);
+        // Do not sync RodPos/RodFacing here: a 65³ turbine can exceed the 2MB chunk/BE NBT cap.
+        // Client rebuilds rotor geometry from the world using validation bounds (see TurbineRotorGeometry).
         // Same tick as first validation often coalesces structure+runtime into one packet;
         // structure wins in getUpdatePacket — include runtime so the rotor can start without a flow toggle.
         writeRuntimeFieldsToTag(tag);
@@ -509,23 +508,6 @@ public class TurbineControllerBlockEntity extends BlockEntity
         lastRfPerTick = input.getLongOr("LastRf", lastRfPerTick);
         lastSteamPerTick = input.getDoubleOr("LastSteam", lastSteamPerTick);
         cachedOutputReturnBuffer = input.getBooleanOr("OutputReturnBuf", cachedOutputReturnBuffer);
-    }
-
-    /** Rod cache as ListTag (same shape as {@link #saveAdditional}); never LongArrayTag. */
-    private static void writeRodCacheToTag(CompoundTag tag, long[] rods, byte[] facings) {
-        if (rods.length == 0) {
-            return;
-        }
-        ListTag rodPos = new ListTag();
-        for (long p : rods) {
-            rodPos.add(LongTag.valueOf(p));
-        }
-        tag.put("RodPos", rodPos);
-        ListTag rodFacing = new ListTag();
-        for (byte f : facings) {
-            rodFacing.add(IntTag.valueOf(f & 0xFF));
-        }
-        tag.put("RodFacing", rodFacing);
     }
 
     private static long[] readRodPositionsFromTag(CompoundTag tag) {
@@ -583,6 +565,8 @@ public class TurbineControllerBlockEntity extends BlockEntity
         if (tag.contains("RodPos")) {
             cachedRodPositions = readRodPositionsFromTag(tag);
             cachedRodFacings = tag.contains("RodFacing") ? readRodFacingsFromTag(tag) : new byte[0];
+        } else if (level != null && cachedResult.valid()) {
+            rebuildPartCachesQuiet(level, cachedResult);
         } else {
             cachedRodPositions = new long[0];
             cachedRodFacings = new byte[0];
@@ -863,14 +847,8 @@ public class TurbineControllerBlockEntity extends BlockEntity
         if (!outputReturnEntries.isEmpty()) {
             output.store(TAG_OUTPUT_BUFFER, Codec.list(FLUID_BUFFER_CODEC), List.copyOf(outputReturnEntries));
         }
-        if (cachedRodPositions.length > 0) {
-            output.store("RodPos", Codec.list(Codec.LONG), java.util.Arrays.stream(cachedRodPositions).boxed().toList());
-            java.util.List<Integer> facingInts = new java.util.ArrayList<>(cachedRodFacings.length);
-            for (byte b : cachedRodFacings) {
-                facingInts.add(b & 0xFF);
-            }
-            output.store("RodFacing", Codec.list(Codec.INT), facingInts);
-        }
+        // RodPos/RodFacing stay memory-only. Persisting tens of thousands of rod longs (65³) bloated
+        // chunk sync via getUpdateTag → NbtAccounterException. Client rebuilds from the world.
     }
 
     @Override
@@ -943,6 +921,10 @@ public class TurbineControllerBlockEntity extends BlockEntity
     @Override
     public void onLoad() {
         super.onLoad();
+        // Rods are not persisted/synced; refill from world when bounds are known.
+        if (level != null && cachedResult.valid() && cachedRodPositions.length == 0) {
+            rebuildPartCachesQuiet(level, cachedResult);
+        }
         if (level != null && level.isClientSide()) {
             TurbineRotorClientRegistry.onBlockEntityLoad(this);
             return;
@@ -974,7 +956,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
             syncStructureOnly = false;
             return tag;
         }
-        // Runtime sync uses getUpdatePacket with an explicit tag; chunk load always gets full state.
+        // Chunk load / default BE sync: never embed RodPos (can be 50k+ longs on large turbines).
         return saveWithoutMetadata(registries);
     }
 
@@ -1046,6 +1028,7 @@ public class TurbineControllerBlockEntity extends BlockEntity
         } else if (!input.getBooleanOr("val_valid", true)) {
             cachedResult = TurbineValidation.Result.invalid();
         }
+        // Prefer world rescan (RodPos omitted from network). Legacy packets with RodPos still apply.
         LongArrayList rodsLoaded = new LongArrayList();
         for (Long l : input.listOrEmpty("RodPos", Codec.LONG)) {
             if (l != null) {
@@ -1061,6 +1044,8 @@ public class TurbineControllerBlockEntity extends BlockEntity
                 }
             }
             cachedRodFacings = facingsLoaded.toByteArray();
+        } else if (level != null && cachedResult.valid()) {
+            rebuildPartCachesQuiet(level, cachedResult);
         } else {
             cachedRodPositions = new long[0];
             cachedRodFacings = new byte[0];
