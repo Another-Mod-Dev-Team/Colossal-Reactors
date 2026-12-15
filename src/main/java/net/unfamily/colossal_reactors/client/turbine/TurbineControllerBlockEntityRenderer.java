@@ -57,16 +57,23 @@ public class TurbineControllerBlockEntityRenderer implements BlockEntityRenderer
         float angleRad = (float) Math.toRadians(angleDegrees);
         BlockPos controllerPos = be.getBlockPos();
         TurbineRotorRodMesh[] meshes = TurbineRotorMeshCache.getOrBuild(controllerPos, geometry);
+        int[] berRodIndices = TurbineRotorLod.resolveBerRodIndices(geometry);
         // Hide must be on whenever BER draws; walk-into-range can miss wasSpinning transitions.
         TurbineRotorClientRegistry.ensureHiddenWhileAnimating(be);
+        if (berRodIndices.length == 0) {
+            return;
+        }
         TurbineRotorGeometry.BakedRod[] rods = geometry.bakedRods();
 
         Frustum frustum = Minecraft.getInstance().levelRenderer.getFrustum();
         int light = packedLight;
 
-        for (int i = 0; i < rods.length && i < meshes.length; i++) {
-            TurbineRotorGeometry.BakedRod rod = rods[i];
-            TurbineRotorRodMesh mesh = meshes[i];
+        for (int idx : berRodIndices) {
+            if (idx < 0 || idx >= rods.length || idx >= meshes.length) {
+                continue;
+            }
+            TurbineRotorGeometry.BakedRod rod = rods[idx];
+            TurbineRotorRodMesh mesh = meshes[idx];
             if (mesh == null || mesh.isEmpty()) {
                 continue;
             }

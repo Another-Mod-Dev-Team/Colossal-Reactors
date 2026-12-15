@@ -65,10 +65,6 @@ public final class ClientConfig {
             .comment("Maximum rotation speed in degrees per tick at full load (display only; no FPS cost). Default: 50")
             .defineInRange("rotor_max_deg_per_tick", 50.0, 0.1, 270.0);
 
-    public static final ModConfigSpec.DoubleValue TURBINE_ROTOR_MIN_LOAD_TO_SPIN = BUILDER
-            .comment("Minimum load factor (0-1) before the rotor starts spinning visually. Default: 0.01")
-            .defineInRange("rotor_min_load_to_spin", 0.01, 0.0, 1.0);
-
     public static final ModConfigSpec.IntValue TURBINE_ROTOR_STRUCTURE_CHECK_INTERVAL_TICKS = BUILDER
             .comment("Ticks between client-side rod layout checks for nearby turbines. Default: 20")
             .defineInRange("rotor_structure_check_interval_ticks", 20, 5, 200);
@@ -76,6 +72,14 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue TURBINE_ROTOR_RENDER_OFFSCREEN = BUILDER
             .comment("When true, rotor BER may run outside the camera frustum (heavier). Default: false")
             .define("rotor_render_offscreen", false);
+
+    public static final ModConfigSpec.IntValue TURBINE_ROTOR_LOD_FULL_MAX_RODS = BUILDER
+            .comment("At or below this many rod columns (cross-section cells), BER draws every column. Default: 25")
+            .defineInRange("rotor_lod_full_max_rods", 25, 1, 512);
+
+    public static final ModConfigSpec.IntValue TURBINE_ROTOR_LOD_PERIMETER_MAX_RODS = BUILDER
+            .comment("When above full_max, BER draws only perimeter columns, capped at this count. Default: 32")
+            .defineInRange("rotor_lod_perimeter_max_rods", 32, 1, 512);
 
     static {
         BUILDER.pop();

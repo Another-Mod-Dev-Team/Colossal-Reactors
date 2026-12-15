@@ -337,16 +337,17 @@ public final class BuilderPreviewTracker {
             return;
         }
         Map<BlockPos, Set<Integer>> fresh = new ConcurrentHashMap<>();
+        // Occupied only — rods/blades/closure come from structure boxes (website blade flood freezes).
         BuilderPreviewMarkerLogic.MarkerSink sink = (worldPos, color) -> {
-            if (color == COLOR_FRAME_EDGE) {
+            if (color != COLOR_OCCUPIED) {
                 return;
             }
             fresh.computeIfAbsent(worldPos.immutable(), k -> ConcurrentHashMap.newKeySet()).add(color);
         };
         if (be instanceof ReactorBuilderBlockEntity reactor) {
-            BuilderPreviewMarkerLogic.forEachReactorMarker(level, reactor, owner, sink);
+            BuilderPreviewMarkerLogic.forEachReactorOccupiedMarker(level, reactor, owner, sink);
         } else if (be instanceof TurbineBuilderBlockEntity turbine) {
-            BuilderPreviewMarkerLogic.forEachTurbineMarker(level, turbine, owner, sink);
+            BuilderPreviewMarkerLogic.forEachTurbineOccupiedMarker(level, turbine, owner, sink);
         } else {
             return;
         }

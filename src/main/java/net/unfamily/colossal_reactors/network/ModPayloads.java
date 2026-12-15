@@ -166,6 +166,11 @@ public class ModPayloads {
                 ClearPreviewForBuilderPayload.STREAM_CODEC,
                 ClearPreviewForBuilderPayload::handle
         );
+        registrar.playToClient(
+                BuilderBuildLockPayload.TYPE,
+                BuilderBuildLockPayload.STREAM_CODEC,
+                BuilderBuildLockPayload::handle
+        );
     }
 
     /** S2C: footprint preview marker owned by a builder block. */

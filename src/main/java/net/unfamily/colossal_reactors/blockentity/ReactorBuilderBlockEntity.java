@@ -534,12 +534,16 @@ public class ReactorBuilderBlockEntity extends BlockEntity implements MenuProvid
         websiteCacheD = -1;
     }
 
-    /** Start building: only if no red zone. Called from server when user presses Build. Sets invalidBlocksDetected when refusing so GUI shows warning. */
+    /** Start building: only if no red zone and global build lock is free. Sets invalidBlocksDetected when refusing so GUI shows warning. */
     public void startBuild() {
         if (level == null || level.isClientSide()) return;
-        if (ReactorBuildLogic.hasRedZone((net.minecraft.server.level.ServerLevel) level, this)) {
+        net.minecraft.server.level.ServerLevel serverLevel = (net.minecraft.server.level.ServerLevel) level;
+        if (ReactorBuildLogic.hasRedZone(serverLevel, this)) {
             invalidBlocksDetected = true;
             setChanged();
+            return;
+        }
+        if (!net.unfamily.colossal_reactors.builder.BuilderBuildLock.tryAcquire(serverLevel, worldPosition, true)) {
             return;
         }
         building = true;
@@ -559,7 +563,11 @@ public class ReactorBuilderBlockEntity extends BlockEntity implements MenuProvid
      * Stop building. When {@code resetProgress} is false, keep progress visible so the GUI can show 100% (or last %) after completion/abort.
      */
     public void stopBuild(boolean resetProgress) {
+        boolean wasBuilding = building;
         building = false;
+        if (wasBuilding && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            net.unfamily.colossal_reactors.builder.BuilderBuildLock.release(serverLevel, worldPosition);
+        }
         if (resetProgress) {
             buildProgressVisible = false;
             buildProgressPercent = 0;
@@ -579,6 +587,12 @@ public class ReactorBuilderBlockEntity extends BlockEntity implements MenuProvid
     /** Server tick: advance build one step. Called from block ticker. */
     public void serverTick() {
         if (!building || level == null || level.isClientSide()) return;
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                && !net.unfamily.colossal_reactors.builder.BuilderBuildLock.ensureBuildingAllowed(
+                        serverLevel, worldPosition, true)) {
+            stopBuild(false);
+            return;
+        }
         int steps = Config.REACTOR_BUILDER_BUILD_STEPS_PER_TICK.get();
         ReactorBuildLogic.tick(this, steps);
         if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {

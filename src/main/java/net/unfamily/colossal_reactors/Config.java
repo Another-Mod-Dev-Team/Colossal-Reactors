@@ -441,8 +441,8 @@ public class Config {
     }
 
     public static final ModConfigSpec.IntValue TURBINE_BUILDER_BUILD_STEPS_PER_TICK = BUILDER
-            .comment("Build steps per tick while building (each blade/rod/coil cell is one step). Default: 8")
-            .defineInRange("000_buildStepsPerTick", 8, 1, Integer.MAX_VALUE);
+            .comment("Build steps per tick while building (each blade/rod/coil cell is one step). Default: 2")
+            .defineInRange("000_buildStepsPerTick", 2, 1, Integer.MAX_VALUE);
     public static final ModConfigSpec.IntValue TURBINE_BUILDER_TANK_CAPACITY_MB = BUILDER
             .comment("Turbine Builder internal fluid tank capacity in mB. Default: 64000")
             .defineInRange("001_tankCapacityMb", 64000, 1000, Integer.MAX_VALUE);

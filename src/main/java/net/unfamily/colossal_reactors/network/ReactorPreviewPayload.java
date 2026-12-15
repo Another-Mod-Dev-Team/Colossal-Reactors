@@ -13,10 +13,9 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.unfamily.colossal_reactors.ColossalReactors;
 import net.unfamily.colossal_reactors.block.ReactorBuilderBlock;
 import net.unfamily.colossal_reactors.blockentity.ReactorBuilderBlockEntity;
-import net.unfamily.colossal_reactors.preview.BuilderPreviewMarkerLogic;
-
 /**
- * C2S: request reactor footprint preview. Server computes AABB and sends marker payloads to client.
+ * C2S: request reactor footprint preview. Server bumps footprint generation and clears the client;
+ * the client rebuilds occupied overlays + structure boxes locally (no per-cell S2C flood).
  */
 public record ReactorPreviewPayload(BlockPos pos) implements CustomPacketPayload {
 
@@ -55,9 +54,5 @@ public record ReactorPreviewPayload(BlockPos pos) implements CustomPacketPayload
         }
         int footprintGeneration = BuilderPreviewServerTracker.nextFootprintGeneration(builderPos);
         BuilderPreviewNetworking.clearClientPreview(player, builderPos, footprintGeneration);
-        int durationTicks = 0;
-        BuilderPreviewMarkerLogic.forEachReactorMarker(level, builder, builderPos,
-                (worldPos, color) -> ModPayloads.sendPreviewMarker(
-                        player, builderPos, worldPos, color, durationTicks, footprintGeneration));
     }
 }

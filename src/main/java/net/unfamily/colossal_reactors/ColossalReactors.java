@@ -230,6 +230,7 @@ public class ColossalReactors {
 
     private void commonSetup(FMLCommonSetupEvent event) {
         NeoForge.EVENT_BUS.register(BuilderPreviewServerEvents.class);
+        NeoForge.EVENT_BUS.register(net.unfamily.colossal_reactors.network.BuilderBuildLockEvents.class);
         net.unfamily.colossal_reactors.config.ColossalAcmRules.register();
         LOGGER.debug("Colossal Reactors common setup");
         LOGGER.info("Reactor validation debug (dev.001_reactor_validation_debug): {}", Config.REACTOR_VALIDATION_DEBUG.get());
