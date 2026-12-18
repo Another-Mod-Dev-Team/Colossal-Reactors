@@ -158,25 +158,23 @@ dependencies {
     }
 
     // Recipe viewers on 26.x: JEI only (REI broken / @OnlyIn; no EMI NeoForge artifact).
-    compileOnly "curse.maven:jei-238222:9009840"
+    compileOnly "curse.maven:jei-238222:9751901"
 
     def recipeViewer = (project.findProperty('runtime_recipe_viewer') ?: 'none').toString()
     if (recipeViewer == 'jei') {
-        localRuntime "curse.maven:jei-238222:9009840"
+        localRuntime "curse.maven:jei-238222:9751901"
+        localRuntime "curse.maven:mezzconfig-1689768:10413302"
     }
 
-    // Unofficial Mekanism Version Locked for 26.1.2 (optional at runtime)
-    compileOnly "curse.maven:mekanism-version-locked-1713956:9267959"
-    compileOnly "curse.maven:mekanism-generators-version-locked-1713978:9169604"
-    compileOnly "curse.maven:mekanism-tools-version-locked-1713967:8991755"
-    compileOnly "curse.maven:mekanism-additions-version-locked-1713986:8991763"
+    // Modern Mekanism for 26.1.2 (optional at runtime; core + generators/tools/additions)
+    compileOnly "curse.maven:modern-mekanism-1850483:10097708"
 
     def runtimeMek = (project.findProperty('runtime_mekanism') ?: 'false').toString()
     if (runtimeMek == 'true') {
-        localRuntime "curse.maven:mekanism-version-locked-1713956:9267959"
-        localRuntime "curse.maven:mekanism-generators-version-locked-1713978:9169604"
-        localRuntime "curse.maven:mekanism-tools-version-locked-1713967:8991755"
-        localRuntime "curse.maven:mekanism-additions-version-locked-1713986:8991763"
+        localRuntime "curse.maven:modern-mekanism-1850483:10097708"
+        localRuntime "curse.maven:modern-mekanism-generators-1850538:10097711"
+        localRuntime "curse.maven:modern-mekanism-tools-1850491:10097712"
+        localRuntime "curse.maven:modern-mekanism-additions-1850484:10097710"
     }
 }
 
